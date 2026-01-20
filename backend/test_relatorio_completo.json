@@ -1,0 +1,270 @@
+{
+  "dados": {
+    "osNumero": "5432",
+    "osNome": "Revisão Cilindro Duplo Atuador 80x50",
+    "empresa": "Cliente Premium ABC Ltda",
+    "tecnico": "Engenheiro João da Silva",
+    "data": "2026-01-19",
+    "nfConserto": "1234",
+    "equipamento": "Cilindro Hidráulico",
+    "maquina": "Prensa Industrial CNC-500",
+    "osAntiga": "5100",
+    "oHaste": "Ø25mm",
+    "oCamisa": "Ø80mm",
+    "oCurso": "500mm",
+    "problema": "Cliente relata perda de pressão e movimento irregular. Necessária revisão completa do cilindro e possível troca da haste e vedações.",
+    "vedacoes": [],
+    "hasteServicos": [
+      {
+        "servico": "MEDIDA ENCONTRADA",
+        "sim": false,
+        "nao": true,
+        "dimensoes": "Ø22mm (esperado Ø25mm)",
+        "observacao": "Diâmetro reduzido, desgaste 12%"
+      },
+      {
+        "servico": "POLIMENTO / CROMAÇÃO",
+        "sim": false,
+        "nao": true,
+        "dimensoes": "Superfície rugosa",
+        "observacao": "Necessário recromar"
+      },
+      {
+        "servico": "TROCA DA HASTE",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Nova Ø25mm x 500mm",
+        "observacao": "Haste nova com acabamento cromado"
+      },
+      {
+        "servico": "VERIFICAÇÃO DE CONCENTRICIDADE",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Dentro da tolerância",
+        "observacao": "Aprovado"
+      }
+    ],
+    "observacoesHaste": "Haste danificada por corrosão. Troca necessária com especificação de acabamento cromado de qualidade premium.",
+    "camisaServicos": [
+      {
+        "servico": "MEDIDA ENCONTRADA",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Ø80mm conforme especificado",
+        "observacao": "Dentro das tolerâncias"
+      },
+      {
+        "servico": "LIMPEZA INTERNA",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Realizada com solvente",
+        "observacao": "Sem partículas de corrosão"
+      },
+      {
+        "servico": "POLIMENTO INTERNO",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Ra 0.8 μm",
+        "observacao": "Acabamento ótimo"
+      },
+      {
+        "servico": "TESTE DE VEDAÇÃO",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "10 bar / 5 minutos",
+        "observacao": "Passou em teste de pressão"
+      }
+    ],
+    "observacoesCamisa": "Camisa em bom estado. Apenas limpeza e polimento. Sem necessidade de troca.",
+    "cabeçoteDianteiroServicos": [
+      {
+        "servico": "MEDIDAS",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Conforme desenho",
+        "observacao": "Dentro dos limites"
+      },
+      {
+        "servico": "LIMPEZA",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Completa",
+        "observacao": "Sem resíduos"
+      },
+      {
+        "servico": "TESTE FUNCIONAL",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Pressão máxima 250 bar",
+        "observacao": "Aprovado"
+      }
+    ],
+    "observacoesCabeçoteDianteiro": "Cabeçote dianteiro em perfeito estado, sem necessidade de intervenção.",
+    "cabeçoteTraseirosServicos": [
+      {
+        "servico": "MEDIDAS",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Conforme desenho",
+        "observacao": "Dentro dos limites"
+      },
+      {
+        "servico": "LIMPEZA",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Completa",
+        "observacao": "Sem resíduos"
+      },
+      {
+        "servico": "TESTE FUNCIONAL",
+        "sim": true,
+        "nao": false,
+        "dimensões": "Pressão máxima 250 bar",
+        "observacao": "Aprovado"
+      }
+    ],
+    "observacoesCabeçoteTraseiro": "Cabeçote traseiro em perfeito estado, sem necessidade de intervenção.",
+    "emboloServicos": [
+      {
+        "servico": "MEDIDA ENCONTRADA",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Ø25mm x 45mm conforme",
+        "observacao": "Medidas corretas"
+      },
+      {
+        "servico": "LIMPEZA PROFUNDA",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Ultrassônica + solvente",
+        "observacao": "Sem detritos"
+      },
+      {
+        "servico": "AJUSTE DE FOLGA",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "0.05mm conforme especificação",
+        "observacao": "Perfeito"
+      }
+    ],
+    "observacoesEmbolo": "Êmbolo apresenta pequeno desgaste, mas dentro dos limites aceitáveis. Mantido com ajuste de folga.",
+    "buchaGuiaServicos": [
+      {
+        "servico": "INSPEÇÃO VISUAL",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Sem danos aparentes",
+        "observacao": "Estrutura íntegra"
+      },
+      {
+        "servico": "TESTE DE DUREZA",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "HRC 58-62",
+        "observacao": "Dentro da especificação"
+      }
+    ],
+    "observacoesBuchaGuia": "Buchas guia em excelente estado, sem necessidade de reposição.",
+    "amortecimentoServicos": [
+      {
+        "servico": "VERIFICAÇÃO DO AMORTECIMENTO",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Movimento fluido a 0.5 m/s",
+        "observacao": "Normal"
+      },
+      {
+        "servico": "TESTE DE VEDAÇÃO",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Sem vazamentos",
+        "observacao": "Aprovado"
+      }
+    ],
+    "observacoesAmortecimento": "Sistema de amortecimento funcionando perfeitamente.",
+    "tiranteServicos": [
+      {
+        "servico": "INSPEÇÃO VISUAL",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Sem corrosão",
+        "observacao": "Bom estado"
+      },
+      {
+        "servico": "TESTE DE RESISTÊNCIA",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Passou em teste",
+        "observacao": "Estrutura íntegra"
+      }
+    ],
+    "observacoesTirante": "Tirantes em bom estado de conservação.",
+    "munhaoServicos": [
+      {
+        "servico": "MEDIDA ENCONTRADA",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Ø20mm conforme",
+        "observacao": "Correto"
+      },
+      {
+        "servico": "LIMPEZA",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Realizada",
+        "observacao": "Sem oxidação"
+      }
+    ],
+    "observacoesMunhao": "Munhão sem problemas, apenas limpeza e proteção com graxa.",
+    "mancalServicos": [
+      {
+        "servico": "INSPEÇÃO",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Sem ruídos",
+        "observacao": "Funcionando bem"
+      },
+      {
+        "servico": "TESTE DE ROTAÇÃO",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Livre e suave",
+        "observacao": "Aprovado"
+      },
+      {
+        "servico": "LUBRIFICAÇÃO",
+        "sim": true,
+        "nao": false,
+        "dimensoes": "Graxa sintética aplicada",
+        "observacao": "Manutenção completa"
+      }
+    ],
+    "observacoesMancal": "Mancais em perfeitas condições, com nova lubrificação aplicada.",
+    "materiaisPraCompra": [
+      {
+        "id": "mat_1",
+        "secao": "Haste",
+        "medidas": "Ø25mm x 500mm",
+        "material": "Aço cromado SAE 1050 com acabamento cromado 0.1mm"
+      },
+      {
+        "id": "mat_2",
+        "secao": "Vedação Haste",
+        "medidas": "Ø25 x 15 x 5",
+        "material": "NBR 70 + Teflon (Kit de 2 unidades)"
+      },
+      {
+        "id": "mat_3",
+        "secao": "Graxa",
+        "medidas": "500ml",
+        "material": "Graxa sintética NLGI 2 resistente a água"
+      },
+      {
+        "id": "mat_4",
+        "secao": "Proteção",
+        "medidas": "1 litro",
+        "material": "Óleo de preservação WD-40 ou equivalente"
+      }
+    ]
+  }
+}

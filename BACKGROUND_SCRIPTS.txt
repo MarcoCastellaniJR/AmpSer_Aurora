@@ -1,0 +1,112 @@
+╔════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                ║
+║           🚀 SCRIPTS PARA RODAR EM BACKGROUND (Sem Terminal Aberto)           ║
+║                                                                                ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+
+
+📌 COMECE AQUI - 3 OPÇÕES
+
+
+┌─ OPÇÃO 1: MAIS FÁCIL (Recomendado) ──────────────────────────────────────────┐
+│                                                                                │
+│  Duplo clique em: start-background.vbs                                        │
+│                                                                                │
+│  ✓ Sem janelas de terminal visíveis                                          │
+│  ✓ Roda tudo em background                                                   │
+│  ✓ Um clique só                                                              │
+│  ✓ Avisa quando está pronto                                                  │
+│                                                                                │
+└────────────────────────────────────────────────────────────────────────────────┘
+
+
+┌─ OPÇÃO 2: COM LOGS COLORIDOS ─────────────────────────────────────────────────┐
+│                                                                                │
+│  PowerShell (como usuário normal):                                            │
+│                                                                                │
+│  1. Abra PowerShell                                                           │
+│  2. Execute:                                                                  │
+│     Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process -Force        │
+│     .\start-background.ps1                                                    │
+│                                                                                │
+│  ✓ Mensagens coloridas de progresso                                          │
+│  ✓ Status visual bonito                                                       │
+│  ✓ Sem janelas de terminal abertas                                           │
+│                                                                                │
+└────────────────────────────────────────────────────────────────────────────────┘
+
+
+┌─ OPÇÃO 3: PARA DESENVOLVIMENTO ───────────────────────────────────────────────┐
+│                                                                                │
+│  Se preferir ver os logs (2 terminais):                                       │
+│                                                                                │
+│  Terminal 1 (Backend):                                                        │
+│  cd backend && npm run dev                                                    │
+│                                                                                │
+│  Terminal 2 (Frontend):                                                       │
+│  cd frontend\amp_ser && npm run dev                                           │
+│                                                                                │
+│  ✓ Logs visíveis                                                             │
+│  ✓ Controle total                                                            │
+│  ✓ Ideal para debug                                                          │
+│                                                                                │
+└────────────────────────────────────────────────────────────────────────────────┘
+
+
+═════════════════════════════════════════════════════════════════════════════════
+
+🎯 QUAL USAR?
+
+Para uso diário:              start-background.vbs (Opção 1)
+Para desenvolvimento:         Opção 3 (2 terminais com logs)
+Para ver o progresso:         start-background.ps1 (Opção 2)
+
+
+═════════════════════════════════════════════════════════════════════════════════
+
+📁 ARQUIVOS CRIADOS PARA VOCÊ:
+
+✅ start-background.vbs      - Background invisível (RECOMENDADO)
+✅ start-background.ps1      - Background com logs coloridos
+✅ start-background.bat      - Background com cmd (alternativa)
+✅ BACKGROUND_LAUNCHER.md    - Guia técnico detalhado
+
+
+═════════════════════════════════════════════════════════════════════════════════
+
+⚡ COMEÇAR AGORA:
+
+Duplo clique em: start-background.vbs
+
+Aguarde 2-3 segundos → Acesse: http://localhost:3000
+
+
+═════════════════════════════════════════════════════════════════════════════════
+
+🛑 COMO PARAR:
+
+Opção 1 (Mais Fácil):
+Ctrl + Shift + Esc → Procure "node" → Finalizar
+
+Opção 2 (Linha de Comando):
+taskkill /IM node.exe /F
+
+
+═════════════════════════════════════════════════════════════════════════════════
+
+✅ VERIFICAR SE ESTÁ RODANDO:
+
+No navegador, acesse:
+• http://localhost:3000   → Frontend
+• http://localhost:5000   → Backend
+• http://localhost:5000/health → Status
+
+
+═════════════════════════════════════════════════════════════════════════════════
+
+📚 PARA MAIS DETALHES:
+
+Leia: BACKGROUND_LAUNCHER.md (guia técnico completo)
+
+
+═════════════════════════════════════════════════════════════════════════════════

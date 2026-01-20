@@ -1,0 +1,232 @@
+╔════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                ║
+║              ✅ AMPARO SERVICE - BACKGROUND LAUNCHER SETUP COMPLETO            ║
+║                                                                                ║
+║              Tudo Pronto para Rodar Sem Terminal Aberto!                      ║
+║                                                                                ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+
+
+🎯 SOLUÇÃO RECOMENDADA: Duplo clique em start-background.vbs
+
+   ✓ Sem janelas de terminal
+   ✓ Roda tudo em background
+   ✓ Avisa quando está pronto
+   ✓ Um clique só!
+
+
+═════════════════════════════════════════════════════════════════════════════════
+
+📁 ARQUIVOS DE INICIALIZAÇÃO CRIADOS:
+
+Seu Anterior:
+├─ start-project.bat              → Com 2 janelas de terminal visíveis
+
+Novos (Background):
+├─ start-background.vbs           → ✨ RECOMENDADO (invisível, rápido)
+├─ start-background.ps1           → Alternativa com logs coloridos
+├─ start-background.bat           → Alternativa com cmd
+│
+Documentação:
+├─ BACKGROUND_LAUNCHER.md         → Guia técnico detalhado
+└─ BACKGROUND_SCRIPTS.txt         → Este arquivo
+
+
+═════════════════════════════════════════════════════════════════════════════════
+
+🚀 3 FORMAS DIFERENTES DE USAR:
+
+
+┌─ FORMA 1: VBS (MAIS FÁCIL) ───────────────────────────────────────────────┐
+│                                                                            │
+│  Duplo clique em: start-background.vbs                                    │
+│                                                                            │
+│  Resultado:                                                               │
+│  • Nenhuma janela de terminal aparece                                     │
+│  • Backend inicia em background (porta 5000)                              │
+│  • Frontend inicia em background (porta 3000)                             │
+│  • Uma caixa de diálogo avisa que está pronto                             │
+│  • Você clica OK e tudo está rodando                                      │
+│                                                                            │
+│  Tempo: 3-5 segundos do clique até estar pronto                          │
+│                                                                            │
+│  Para parar:                                                              │
+│  • Ctrl + Shift + Esc → Procure "node" → Finalizar                        │
+│  • Ou: taskkill /IM node.exe /F                                           │
+│                                                                            │
+└────────────────────────────────────────────────────────────────────────────┘
+
+
+┌─ FORMA 2: PowerShell (COM LOGS) ──────────────────────────────────────────┐
+│                                                                            │
+│  Abra PowerShell e execute:                                               │
+│                                                                            │
+│  Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process -Force       │
+│  .\start-background.ps1                                                   │
+│                                                                            │
+│  Resultado:                                                               │
+│  • Janela PowerShell mostra progresso colorido                           │
+│  • Backend e Frontend rodam em background                                 │
+│  • Você vê mensagens: "✅ MySQL conectado", "✅ Backend iniciado", etc   │
+│  • Instruções finais com URLs e credenciais                              │
+│                                                                            │
+│  Tempo: 2-4 segundos                                                      │
+│                                                                            │
+│  Para parar: Ctrl + C na janela PowerShell e "taskkill /IM node.exe /F" │
+│                                                                            │
+└────────────────────────────────────────────────────────────────────────────┘
+
+
+┌─ FORMA 3: Manual em 2 Terminais (PARA DEBUG) ──────────────────────────────┐
+│                                                                            │
+│  Terminal 1 - Backend:                                                    │
+│  cd backend && npm run dev                                                │
+│                                                                            │
+│  Terminal 2 - Frontend:                                                   │
+│  cd frontend\amp_ser && npm run dev                                       │
+│                                                                            │
+│  Resultado:                                                               │
+│  • Dois terminais visíveis com logs                                       │
+│  • Você vê tudo que está acontecendo                                      │
+│  • Ideal para desenvolvimento e troubleshooting                           │
+│                                                                            │
+│  Tempo: 5-10 segundos (mais lento, mas com logs)                         │
+│                                                                            │
+└────────────────────────────────────────────────────────────────────────────┘
+
+
+═════════════════════════════════════════════════════════════════════════════════
+
+📊 COMPARAÇÃO RÁPIDA:
+
+╔═════════════════════╦══════════════╦═══════════════╦═════════════════════╗
+║ Forma               ║ Facilidade   ║ Terminal      ║ Ideal Para          ║
+╠═════════════════════╬══════════════╬═══════════════╬═════════════════════╣
+║ VBS (Recomendado)   ║ ⭐⭐⭐⭐⭐ ║ Não           ║ Uso diário          ║
+║ PowerShell          ║ ⭐⭐⭐⭐  ║ Sim (com msg) ║ Desenvolvimento     ║
+║ Manual (2 termin)   ║ ⭐⭐⭐    ║ Sim (2 abertos)║ Debug/Logs visíveis ║
+╚═════════════════════╩══════════════╩═══════════════╩═════════════════════╝
+
+
+═════════════════════════════════════════════════════════════════════════════════
+
+✅ COMEÇAR AGORA:
+
+PASSO 1: Duplo clique em start-background.vbs
+
+PASSO 2: Aguarde 2-3 segundos
+
+PASSO 3: Uma caixa aparecerá avisando que está pronto
+
+PASSO 4: Clique OK
+
+PASSO 5: Abra no navegador: http://localhost:3000
+
+PRONTO! Tudo rodando em background!
+
+
+═════════════════════════════════════════════════════════════════════════════════
+
+🌐 ACESSAR A APLICAÇÃO:
+
+Frontend:  http://localhost:3000     (Interface da aplicação)
+Backend:   http://localhost:5000     (APIs)
+Health:    http://localhost:5000/health (Status do servidor)
+Banco:     localhost:3306            (MySQL)
+
+
+═════════════════════════════════════════════════════════════════════════════════
+
+🔐 CREDENCIAIS MYSQL:
+
+Host:     localhost:3306
+User:     root
+Password: castellani
+Database: fabrica
+
+
+═════════════════════════════════════════════════════════════════════════════════
+
+🛑 COMO PARAR OS SERVIÇOS:
+
+Opção 1 (Gerenciador de Tarefas - Mais Fácil):
+1. Pressione: Ctrl + Shift + Esc
+2. Procure por: node.exe
+3. Clique direito → Finalizar tarefa
+4. Clique "Finalizar processo" se aparecer aviso
+
+Opção 2 (Linha de Comando):
+1. Abra CMD ou PowerShell
+2. Digite: taskkill /IM node.exe /F
+3. Pressione Enter
+
+Opção 3 (PowerShell - Mais Elegante):
+1. Abra PowerShell
+2. Digite: Get-Process | Where-Object Name -eq "node" | Stop-Process -Force
+
+
+═════════════════════════════════════════════════════════════════════════════════
+
+✨ VERIFICAR SE ESTÁ RODANDO:
+
+Abra seu navegador e teste:
+
+http://localhost:3000        → Se carregar = Frontend OK ✓
+http://localhost:5000/health → Se mostrar JSON = Backend OK ✓
+
+Se ambas funcionarem = Tudo está rodando em background! 🎉
+
+
+═════════════════════════════════════════════════════════════════════════════════
+
+💡 DICAS IMPORTANTES:
+
+1. MySQL DEVE estar rodando antes de iniciar!
+   Se MySQL não estiver rodando:
+   PowerShell (Admin) → Start-Service MySQL80
+
+2. Primeira vez leva 2-3 segundos para iniciar
+
+3. Não feche a janela de diálogo até clicar OK
+
+4. Para ver logs detalhados, use a Forma 2 (PowerShell)
+
+5. Se algo der errado, consulte BACKGROUND_LAUNCHER.md
+
+6. Se ainda assim não funcionar, use a Forma 3 (Manual)
+
+
+═════════════════════════════════════════════════════════════════════════════════
+
+📚 DOCUMENTAÇÃO:
+
+Leia em caso de dúvidas:
+• BACKGROUND_LAUNCHER.md    → Guia técnico detalhado
+• README_SETUP.md            → Guia geral de setup
+
+
+═════════════════════════════════════════════════════════════════════════════════
+
+🎯 RESUMO:
+
+Antes:  Você abria start-project.bat → 2 janelas de terminal fikam abertas
+
+Agora:  Você clica start-background.vbs → Tudo roda em background invisível
+
+Resultado: Interface limpa + Sistema rodando + Sem terminais na tela!
+
+
+═════════════════════════════════════════════════════════════════════════════════
+
+✅ STATUS: Pronto para usar!
+
+Tudo está configurado. Agora é só clicar e aproveitar!
+
+Duplo clique em: start-background.vbs
+
+
+═════════════════════════════════════════════════════════════════════════════════
+
+Desenvolvido com ❤️ para facilitar sua vida!
+
+Data: 14 de Janeiro de 2026

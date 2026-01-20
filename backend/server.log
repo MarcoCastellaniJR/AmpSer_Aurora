@@ -1,0 +1,313 @@
+Ô£à Banco de dados conectado com sucesso!
+
+ÔòöÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòù
+Ôòæ           ­ƒÜÇ Amparo Service Backend - Servidor Ativo          Ôòæ
+ÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØ
+
+­ƒôí ACESSO LOCAL (Sua M├íquina):
+   http://localhost:5000
+
+­ƒîÉ ACESSO VIA REDE (Outros Usu├írios):
+   http://192.168.0.143:5000
+
+­ƒôè Banco de Dados: fabrica
+­ƒæñ Usu├írio: root
+­ƒûÑ´©Å  Host: localhost:3306
+
+Ô£à Servidor pronto para receber requisi├º├Áes!
+Ô£à Compartilhe este IP com outros usu├írios: 192.168.0.143
+    
+­ƒôä Gerando PDF com layout da p├ígina...
+Ô£à PDF exportado com sucesso!
+­ƒôì Local: C:\Users\ENGENHARIA\Downloads\Relatorio_OS-9999_2026-01-19_15-34-59.pdf
+­ƒôª Tamanho: 70 KB
+­ƒôä Gerando PDF com layout da p├ígina...
+Ô£à PDF exportado com sucesso!
+­ƒôì Local: C:\Users\ENGENHARIA\Downloads\Relatorio_OS-9999_2026-01-19_15-35-25.pdf
+­ƒôª Tamanho: 70 KB
+Erro: SyntaxError: Expected ',' or '}' after property value in JSON at position 7928 (line 266 column 24)
+    at JSON.parse (<anonymous>)
+    at parse (C:\Users\ENGENHARIA\Desktop\AmparoServicePRograma\backend\node_modules\body-parser\lib\types\json.js:92:19)
+    at C:\Users\ENGENHARIA\Desktop\AmparoServicePRograma\backend\node_modules\body-parser\lib\read.js:128:18
+    at AsyncResource.runInAsyncScope (node:async_hooks:214:14)
+    at invokeCallback (C:\Users\ENGENHARIA\Desktop\AmparoServicePRograma\backend\node_modules\raw-body\index.js:238:16)
+    at done (C:\Users\ENGENHARIA\Desktop\AmparoServicePRograma\backend\node_modules\raw-body\index.js:227:7)
+    at IncomingMessage.onEnd (C:\Users\ENGENHARIA\Desktop\AmparoServicePRograma\backend\node_modules\raw-body\index.js:287:7)
+    at IncomingMessage.emit (node:events:508:28)
+    at endReadableNT (node:internal/streams/readable:1701:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:89:21) {
+  expose: true,
+  statusCode: 400,
+  status: 400,
+  body: '{\r\n' +
+    '  "dados": {\r\n' +
+    '    "osNumero": "5432",\r\n' +
+    '    "osNome": "Revis├úo Cilindro Duplo Atuador 80x50",\r\n' +
+    '    "empresa": "Cliente Premium ABC Ltda",\r\n' +
+    '    "tecnico": "Engenheiro Jo├úo da Silva",\r\n' +
+    '    "data": "2026-01-19",\r\n' +
+    '    "nfConserto": "1234",\r\n' +
+    '    "equipamento": "Cilindro Hidr├íulico",\r\n' +
+    '    "maquina": "Prensa Industrial CNC-500",\r\n' +
+    '    "osAntiga": "5100",\r\n' +
+    '    "oHaste": "´┐¢~25mm",\r\n' +
+    '    "oCamisa": "´┐¢~80mm",\r\n' +
+    '    "oCurso": "500mm",\r\n' +
+    '    "problema": "Cliente relata perda de press├úo e movimento irregular. Necess├íria revis├úo completa do cilindro e poss├¡vel troca da haste e veda├º├Áes.",\r\n' +
+    '    "vedacoes": [],\r\n' +
+    '    "hasteServicos": [\r\n' +
+    '      {\r\n' +
+    '        "servico": "MEDIDA ENCONTRADA",\r\n' +
+    '        "sim": false,\r\n' +
+    '        "nao": true,\r\n' +
+    '        "dimensoes": "´┐¢~22mm (esperado ´┐¢~25mm)",\r\n' +
+    '        "observacao": "Di├ómetro reduzido, desgaste 12%"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "servico": "POLIMENTO / CROMA´┐¢?´┐¢fO",\r\n' +
+    '        "sim": false,\r\n' +
+    '        "nao": true,\r\n' +
+    '        "dimensoes": "Superf├¡cie rugosa",\r\n' +
+    '        "observacao": "Necess├írio recromar"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "servico": "TROCA DA HASTE",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "Nova ´┐¢~25mm x 500mm",\r\n' +
+    '        "observacao": "Haste nova com acabamento cromado"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "servico": "VERIFICA´┐¢?´┐¢fO DE CONCENTRICIDADE",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "Dentro da toler├óncia",\r\n' +
+    '        "observacao": "Aprovado"\r\n' +
+    '      }\r\n' +
+    '    ],\r\n' +
+    '    "observacoesHaste": "Haste danificada por corros├úo. Troca necess├íria com especifica├º├úo de acabamento cromado de qualidade premium.",\r\n' +
+    '    "camisaServicos": [\r\n' +
+    '      {\r\n' +
+    '        "servico": "MEDIDA ENCONTRADA",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "´┐¢~80mm conforme especificado",\r\n' +
+    '        "observacao": "Dentro das toler├óncias"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "servico": "LIMPEZA INTERNA",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "Realizada com solvente",\r\n' +
+    '        "observacao": "Sem part├¡culas de corros├úo"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "servico": "POLIMENTO INTERNO",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "Ra 0.8 ╬╝m",\r\n' +
+    '        "observacao": "Acabamento ├│timo"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "servico": "TESTE DE VEDA´┐¢?´┐¢fO",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "10 bar / 5 minutos",\r\n' +
+    '        "observacao": "Passou em teste de press├úo"\r\n' +
+    '      }\r\n' +
+    '    ],\r\n' +
+    '    "observacoesCamisa": "Camisa em bom estado. Apenas limpeza e polimento. Sem necessidade de troca.",\r\n' +
+    '    "cabe├ºoteDianteiroServicos": [\r\n' +
+    '      {\r\n' +
+    '        "servico": "MEDIDAS",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "Conforme desenho",\r\n' +
+    '        "observacao": "Dentro dos limites"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "servico": "LIMPEZA",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "Completa",\r\n' +
+    '        "observacao": "Sem res├¡duos"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "servico": "TESTE FUNCIONAL",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "Press├úo m├íxima 250 bar",\r\n' +
+    '        "observacao": "Aprovado"\r\n' +
+    '      }\r\n' +
+    '    ],\r\n' +
+    '    "observacoesCabe├ºoteDianteiro": "Cabe├ºote dianteiro em perfeito estado, sem necessidade de interven├º├úo.",\r\n' +
+    '    "cabe├ºoteTraseirosServicos": [\r\n' +
+    '      {\r\n' +
+    '        "servico": "MEDIDAS",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "Conforme desenho",\r\n' +
+    '        "observacao": "Dentro dos limites"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "servico": "LIMPEZA",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "Completa",\r\n' +
+    '        "observacao": "Sem res├¡duos"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "servico": "TESTE FUNCIONAL",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimens├Áes": "Press├úo m├íxima 250 bar",\r\n' +
+    '        "observacao": "Aprovado"\r\n' +
+    '      }\r\n' +
+    '    ],\r\n' +
+    '    "observacoesCabe├ºoteTraseiro": "Cabe├ºote traseiro em perfeito estado, sem necessidade de interven├º├úo.",\r\n' +
+    '    "emboloServicos": [\r\n' +
+    '      {\r\n' +
+    '        "servico": "MEDIDA ENCONTRADA",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "´┐¢~25mm x 45mm conforme",\r\n' +
+    '        "observacao": "Medidas corretas"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "servico": "LIMPEZA PROFUNDA",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "Ultrass├┤nica + solvente",\r\n' +
+    '        "observacao": "Sem detritos"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "servico": "AJUSTE DE FOLGA",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "0.05mm conforme especifica├º├úo",\r\n' +
+    '        "observacao": "Perfeito"\r\n' +
+    '      }\r\n' +
+    '    ],\r\n' +
+    '    "observacoesEmbolo": "´┐¢Smbolo apresenta pequeno desgaste, mas dentro dos limites aceit├íveis. Mantido com ajuste de folga.",\r\n' +
+    '    "buchaGuiaServicos": [\r\n' +
+    '      {\r\n' +
+    '        "servico": "INSPE´┐¢?´┐¢fO VISUAL",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "Sem danos aparentes",\r\n' +
+    '        "observacao": "Estrutura ├¡ntegra"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "servico": "TESTE DE DUREZA",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "HRC 58-62",\r\n' +
+    '        "observacao": "Dentro da especifica├º├úo"\r\n' +
+    '      }\r\n' +
+    '    ],\r\n' +
+    '    "observacoesBuchaGuia": "Buchas guia em excelente estado, sem necessidade de reposi├º├úo.",\r\n' +
+    '    "amortecimentoServicos": [\r\n' +
+    '      {\r\n' +
+    '        "servico": "VERIFICA´┐¢?´┐¢fO DO AMORTECIMENTO",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "Movimento fluido a 0.5 m/s",\r\n' +
+    '        "observacao": "Normal"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "servico": "TESTE DE VEDA´┐¢?´┐¢fO",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "Sem vazamentos",\r\n' +
+    '        "observacao": "Aprovado"\r\n' +
+    '      }\r\n' +
+    '    ],\r\n' +
+    '    "observacoesAmortecimento": "Sistema de amortecimento funcionando perfeitamente.",\r\n' +
+    '    "tiranteServicos": [\r\n' +
+    '      {\r\n' +
+    '        "servico": "INSPE´┐¢?´┐¢fO VISUAL",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "Sem corros├úo",\r\n' +
+    '        "observacao": "Bom estado"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "servico": "TESTE DE RESIST´┐¢SNCIA",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "Passou em teste",\r\n' +
+    '        "observacao": "Estrutura ├¡ntegra"\r\n' +
+    '      }\r\n' +
+    '    ],\r\n' +
+    '    "observacoesTirante": "Tirantes em bom estado de conserva├º├úo.",\r\n' +
+    '    "munhaoServicos": [\r\n' +
+    '      {\r\n' +
+    '        "servico": "MEDIDA ENCONTRADA",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "´┐¢~20mm conforme",\r\n' +
+    '        "observacao": "Correto"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "servico": "LIMPEZA",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "Realizada",\r\n' +
+    '        "observacao": "Sem oxida├º├úo"\r\n' +
+    '      }\r\n' +
+    '    ],\r\n' +
+    '    "observacoesMunhao": "Munh├úo sem problemas, apenas limpeza e prote├º├úo com graxa.",\r\n' +
+    '    "mancalServicos": [\r\n' +
+    '      {\r\n' +
+    '        "servico": "INSPE´┐¢?´┐¢fO",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "Sem ru├¡dos",\r\n' +
+    '        "observacao": "Funcionando bem"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "servico": "TESTE DE ROTA´┐¢?´┐¢fO",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "Livre e suave",\r\n' +
+    '        "observacao": "Aprovado"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "servico": "LUBRIFICA´┐¢?´┐¢fO",\r\n' +
+    '        "sim": true,\r\n' +
+    '        "nao": false,\r\n' +
+    '        "dimensoes": "Graxa sint├®tica aplicada",\r\n' +
+    '        "observacao": "Manuten├º├úo completa"\r\n' +
+    '      }\r\n' +
+    '    ],\r\n' +
+    '    "observacoesMancal": "Mancais em perfeitas condi├º├Áes, com nova lubrifica├º├úo aplicada.",\r\n' +
+    '    "materiaisPraCompra": [\r\n' +
+    '      {\r\n' +
+    '        "id": "mat_1",\r\n' +
+    '        "secao": "Haste",\r\n' +
+    '        "medidas": "´┐¢~25mm x 500mm",\r\n' +
+    '        "material": "A├ºo cromado SAE 1050 com acabamento cromado 0.1mm"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "id": "mat_2",\r\n' +
+    '        "secao": "Veda├º├úo Haste",\r\n' +
+    '        "medidas": "´┐¢~25 x 15 x 5",\r\n' +
+    '        "material": "NBR 70 + Teflon (Kit de 2 unidades)"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "id": "mat_3",\r\n' +
+    '        "secao": "Graxa",\r\n' +
+    '        "medidas": "500ml",\r\n' +
+    '        "material": "Graxa sint├®tica NLGI 2 resistente a ├ígua"\r\n' +
+    '      },\r\n' +
+    '      {\r\n' +
+    '        "id": "mat_4",\r\n' +
+    '        "secao": "Prote├º├úo",\r\n' +
+    '        "medidas": "1 litro",\r\n' +
+    '        "material": "´┐¢"leo de preserva├º├úo WD-40 ou equivalente"\r\n' +
+    '      }\r\n' +
+    '    ]\r\n' +
+    '  }\r\n' +
+    '}\r\n',
+  type: 'entity.parse.failed'
+}
