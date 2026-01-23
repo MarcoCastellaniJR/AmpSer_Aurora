@@ -1,0 +1,116 @@
+{
+  "dados": {
+    "osNumero": "0001",
+    "osNome": "Teste Completo do Relatório",
+    "empresa": "Cliente Demo",
+    "tecnico": "Time Engenharia",
+    "data": "2026-01-20",
+    "nfConserto": "0000",
+    "equipamento": "Cilindro Hidráulico",
+    "maquina": "Linha de Prensa",
+    "osAntiga": "",
+    "oHaste": "Ø50mm",
+    "oCamisa": "Ø100mm",
+    "oCurso": "600mm",
+    "problema": "Teste automatizado com todos os serviços selecionados e preenchidos.",
+
+    "hasteServicos": [
+      { "servico": "MEDIDA ENCONTRADA HASTE DIANTEIRA", "sim": true, "nao": false, "dimensoes": "Ø50", "observacao": "Dentro da tolerância" },
+      { "servico": "MEDIDA ENCONTRADA HASTE TRASEIRA", "sim": true, "nao": false, "dimensoes": "Ø50", "observacao": "OK" },
+      { "servico": "BANHO DE CROMO", "sim": true, "nao": false, "dimensoes": "Camada 0,08mm", "observacao": "Conforme" },
+      { "servico": "EMBUCHAMENTO NA PONTA DA HASTE", "sim": true, "nao": false, "dimensoes": "Bucha POM", "observacao": "Nova" },
+      { "servico": "POLIMENTO SUPERFICIAL", "sim": true, "nao": false, "dimensoes": "Ra 0,4", "observacao": "Homogêneo" },
+      { "servico": "REPASSE DE ROSCA", "sim": true, "nao": false, "dimensoes": "M20x1,5", "observacao": "Ajustado" },
+      { "servico": "TROCA DA HASTE", "sim": true, "nao": false, "dimensoes": "Ø50 x 600", "observacao": "Substituída" }
+    ],
+    "observacoesHaste": "Haste revisada completamente.",
+
+    "camisaServicos": [
+      { "servico": "MEDIDA ENCONTRADA", "sim": true, "nao": false, "dimensoes": "Ø100", "observacao": "OK" },
+      { "servico": "AJUSTE NO CONVITE DA CAMISA", "sim": true, "nao": false, "dimensoes": "Conicidade 3°", "observacao": "Ajustado" },
+      { "servico": "ADEQUAÇÃO DE CANAL PARA VEDAÇÃO", "sim": true, "nao": false, "dimensoes": "Canal 4,2mm", "observacao": "Novo" },
+      { "servico": "BRUNIMENTO DA CAMISA", "sim": true, "nao": false, "dimensoes": "Ra 0,8", "observacao": "Uniforme" },
+      { "servico": "REPASSE DAS ROSCAS", "sim": true, "nao": false, "dimensoes": "M30x2", "observacao": "Ajustado" },
+      { "servico": "SOLDAR TAMPA DA CAMISA", "sim": true, "nao": false, "dimensoes": "TIG", "observacao": "Concluído" },
+      { "servico": "SOLDAR TRINCO", "sim": true, "nao": false, "dimensoes": "E6013", "observacao": "Ok" },
+      { "servico": "TROCA DA CAMISA", "sim": true, "nao": false, "dimensoes": "Ø100 x 600", "observacao": "Substituída" },
+      { "servico": "TROCA DO PÓRTICO DE ÓLEO", "sim": true, "nao": false, "dimensoes": "Portico novo", "observacao": "Instalado" }
+    ],
+    "observacoesCamisa": "Camisa completa, ajustes e trocas realizados.",
+
+    "cabeçoteDianteiroServicos": [
+      { "servico": "MEDIDA ENCONTRADA", "sim": true, "nao": false, "dimensoes": "Conforme", "observacao": "OK" },
+      { "servico": "FOLGA DIAMETRAL ENTRE CAMISA E CABEÇOTE", "sim": true, "nao": false, "dimensoes": "0,05mm", "observacao": "Correção aplicada" },
+      { "servico": "ADEQUAÇÃO DE CANAL PARA VEDAÇÃO", "sim": true, "nao": false, "dimensoes": "Canal padrão", "observacao": "Ok" },
+      { "servico": "INCLUSÃO DE VEDAÇÃO PARA MELHORIA", "sim": true, "nao": false, "dimensoes": "Anel O-Ring", "observacao": "Inserido" },
+      { "servico": "REPASSE DAS ROSCAS PÓRTICOS DE ÓLEO", "sim": true, "nao": false, "dimensoes": "M12", "observacao": "Limpo" },
+      { "servico": "TROCA DO CABEÇOTE", "sim": true, "nao": false, "dimensoes": "Novo", "observacao": "Substituído" }
+    ],
+    "observacoesCabeçoteDianteiro": "Revisão geral realizada.",
+
+    "cabeçoteTraseirosServicos": [
+      { "servico": "MEDIDA ENCONTRADA", "sim": true, "nao": false, "dimensoes": "Conforme", "observacao": "OK" },
+      { "servico": "ADEQUAÇÃO DE CANAL PARA VEDAÇÃO", "sim": true, "nao": false, "dimensoes": "Canal padrão", "observacao": "Ok" },
+      { "servico": "INCLUSÃO DE VEDAÇÃO PARA MELHORIA", "sim": true, "nao": false, "dimensoes": "Anel O-Ring", "observacao": "Inserido" },
+      { "servico": "REPASSE DAS ROSCAS PÓRTICOS DE ÓLEO", "sim": true, "nao": false, "dimensoes": "M12", "observacao": "Limpo" },
+      { "servico": "TROCA DO CABEÇOTE", "sim": true, "nao": false, "dimensoes": "Novo", "observacao": "Substituído" }
+    ],
+    "observacoesCabeçoteTraseiro": "Revisão geral realizada.",
+
+    "emboloServicos": [
+      { "servico": "MEDIDA ENCONTRADA", "sim": true, "nao": false, "dimensoes": "Ø25 x 45", "observacao": "Perfeito" },
+      { "servico": "ADEQUAÇÃO DOS ALOJAMENTOS P/ VEDAÇÃO", "sim": true, "nao": false, "dimensoes": "Canal 3,2mm", "observacao": "Feito" },
+      { "servico": "INCLUSÃO DE VEDAÇÃO", "sim": true, "nao": false, "dimensoes": "O-Ring NBR", "observacao": "Incluído" },
+      { "servico": "TROCA DO EMBOLO", "sim": true, "nao": false, "dimensoes": "Nova peça", "observacao": "Substituído" }
+    ],
+    "observacoesEmbolo": "Êmbolo revisado e trocado.",
+
+    "buchaGuiaServicos": [
+      { "servico": "MEDIDA ENCONTRADA", "sim": true, "nao": false, "dimensoes": "Ø30 x Ø20", "observacao": "Ok" },
+      { "servico": "ADEQUAÇÃO DIAMETRAL DA BUCHA P/ CABEÇOTE DO CILINDRO", "sim": true, "nao": false, "dimensoes": "+0,03mm", "observacao": "Ajustado" },
+      { "servico": "AJUSTE DE ALOJAMENTO", "sim": true, "nao": false, "dimensoes": "-0,02mm", "observacao": "Ajustado" },
+      { "servico": "TROCA DA BUCHA GUIA", "sim": true, "nao": false, "dimensoes": "PTFE", "observacao": "Nova" }
+    ],
+    "observacoesBuchaGuia": "Buchas adequadas e trocadas.",
+
+    "amortecimentoServicos": [
+      { "servico": "MEDIDA ENCONTRADA", "sim": true, "nao": false, "dimensoes": "Curso 10mm", "observacao": "Correto" },
+      { "servico": "MELHORIA DO SISTEMA DE AMORTECIMENTO DO CILINDRO", "sim": true, "nao": false, "dimensoes": "Canal otimizado", "observacao": "Aplicado" },
+      { "servico": "TROCA DA BUCHA DE AMORTECIMENTO", "sim": true, "nao": false, "dimensoes": "PU 90A", "observacao": "Nova" }
+    ],
+    "observacoesAmortecimento": "Sistema otimizado.",
+
+    "tiranteServicos": [
+      { "servico": "MEDIDA ENCONTRADA", "sim": true, "nao": false, "dimensoes": "Ø16 x 4 uni", "observacao": "Ok" },
+      { "servico": "REPASSE DAS ROSCAS DOS TIRANTES", "sim": true, "nao": false, "dimensoes": "M16", "observacao": "Refeito" },
+      { "servico": "TROCA DOS TIRANTES", "sim": true, "nao": false, "dimensoes": "4 unidades", "observacao": "Novos" }
+    ],
+    "observacoesTirante": "Tirantes revisados e substituídos.",
+
+    "munhaoServicos": [
+      { "servico": "MEDIDA ENCONTRADA", "sim": true, "nao": false, "dimensoes": "Ø40", "observacao": "Ok" },
+      { "servico": "SOLDAGEM", "sim": true, "nao": false, "dimensoes": "MIG", "observacao": "Aplicada" },
+      { "servico": "EMBUCHAMENTO", "sim": true, "nao": false, "dimensoes": "Bronze", "observacao": "Novo" },
+      { "servico": "REFAZER FURO", "sim": true, "nao": false, "dimensoes": "Ø14", "observacao": "Refeito" },
+      { "servico": "REPASSE DAS ROSCAS", "sim": true, "nao": false, "dimensoes": "M14", "observacao": "Ok" },
+      { "servico": "TROCA DO MUNHÃO", "sim": true, "nao": false, "dimensoes": "Nova peça", "observacao": "Substituído" }
+    ],
+    "observacoesMunhao": "Munhão recondicionado.",
+
+    "mancalServicos": [
+      { "servico": "MEDIDA ENCONTRADA", "sim": true, "nao": false, "dimensoes": "Ø60", "observacao": "Ok" },
+      { "servico": "REFAZER FUROS", "sim": true, "nao": false, "dimensoes": "2x Ø10", "observacao": "Refeito" },
+      { "servico": "REPASSE DAS ROSCAS", "sim": true, "nao": false, "dimensoes": "M10", "observacao": "Ok" },
+      { "servico": "TROCA DO MANCAL", "sim": true, "nao": false, "dimensoes": "Nova peça", "observacao": "Substituído" }
+    ],
+    "observacoesMancal": "Mancais revisados e substituídos.",
+
+    "materiaisPraCompra": [
+      { "id": "material_haste", "secao": "Troca de Haste", "medidas": "Ø50 x 600", "material": "Aço cromado 1050" },
+      { "id": "material_camisa", "secao": "Troca da Camisa", "medidas": "Ø100 x 600", "material": "Tubo sem costura" },
+      { "id": "material_portico_de_oleo", "secao": "Troca do Pórtico de Óleo", "medidas": "Conjunto", "material": "Pórtico completo" },
+      { "id": "material_cabecote_dianteiro", "secao": "Troca de Cabeçote Dianteiro", "medidas": "Conforme", "material": "Cabeçote novo" },
+      { "id": "material_cabecote_traseiro", "secao": "Troca de Cabeçote Traseiro", "medidas": "Conforme", "material": "Cabeçote novo" }
+    ]
+  }
+}

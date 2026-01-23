@@ -14,6 +14,7 @@ import multer from 'multer';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { enviarEmail, enviarRelatorioTecnico } from './services/emailService.js';
 import { gerarPDFRelatorio } from './services/pdfService.js';
+import { gerarPDFPop } from './services/popPdfService.js';
 
 dotenv.config();
 
@@ -22,8 +23,8 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-// Caminho absoluto para a cópia fixa em SISTEMA (Windows)
-const SISTEMA_DIR = 'C:\\Users\\ENGENHARIA\\Documents\\SISTEMA';
+// Caminho absoluto para a cópia fixa em SISTEMA (Windows) - com subpasta "Relatório Técnico"
+const SISTEMA_DIR = 'C:\\Users\\ENGENHARIA\\Documents\\SISTEMA\\Relatório Técnico';
 
 // Gera caminho único evitando sobrescrita (_v2, _v3...)
 function getUniquePath(dir, baseName) {
@@ -55,6 +56,12 @@ function getLocalIP() {
 }
 
 const LOCAL_IP = getLocalIP();
+
+// Garantir que a pasta SISTEMA/Relatório Técnico existe
+if (!fs.existsSync(SISTEMA_DIR)) {
+  fs.mkdirSync(SISTEMA_DIR, { recursive: true });
+  console.log('✅ Pasta criada na inicialização:', SISTEMA_DIR);
+}
 
 // Middleware
 app.use(cors());
@@ -688,6 +695,14 @@ app.post('/api/relatorios/exportar-download', async (req, res) => {
     }
 
     console.log('📥 Gerando PDF para download...');
+    console.log('Dados recebidos:', JSON.stringify({
+      osNumero: dados.osNumero,
+      empresa: dados.empresa,
+      tecnico: dados.tecnico,
+      hasVedacoes: !!dados.vedacoes,
+      hasMateriais: !!dados.materiaisPraCompra,
+    }));
+    
     const pdfBuffer = await gerarPDFRelatorio(dados);
 
     const agora = new Date();
@@ -714,7 +729,8 @@ app.post('/api/relatorios/exportar-download', async (req, res) => {
     console.log('✅ PDF enviado para download:', fileName);
     return res.send(pdfBuffer);
   } catch (error) {
-    console.error('Erro ao gerar PDF para download:', error.message);
+    console.error('❌ Erro ao gerar PDF para download:', error.message);
+    console.error('Stack:', error.stack);
     return res.status(500).json({ success: false, error: error.message });
   }
 });
@@ -882,18 +898,1061 @@ Sistema Amparo Service
   }
 });
 
-// 404 handler
+// ==================== ROTAS DE VEDAÇÕES ====================
+
+// GET /api/vedacoes-opcoes - Listar opções de vedações
+app.get('/api/vedacoes-opcoes', async (req, res) => {
+  let connection;
+  try {
+    connection = await mysql.createConnection(dbConfig);
+    const [rows] = await connection.query('SELECT id, nome FROM vedacao_opcoes ORDER BY nome ASC');
+    console.log('📋 Opções de vedações retornadas:', rows.length);
+    res.json(rows);
+  } catch (error) {
+    console.error('❌ Erro ao buscar opções de vedações:', error.message);
+    res.status(500).json({ error: 'Erro ao buscar opções de vedações' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// ==================== ROTAS DE RELATÓRIO CILINDRO ====================
+
+// GET /api/relatorio-cilindro/:osId - Buscar relatório por OS
+app.get('/api/relatorio-cilindro/:osId', async (req, res) => {
+  let connection;
+  try {
+    const { osId } = req.params;
+    connection = await mysql.createConnection(dbConfig);
+    
+    // Buscar relatório principal
+    const [relatorios] = await connection.query(
+      'SELECT * FROM relatorio_cilindro WHERE os_id = ? ORDER BY created_at DESC LIMIT 1',
+      [osId]
+    );
+    
+    if (relatorios.length === 0) {
+      return res.json(null);
+    }
+    
+    const relatorio = relatorios[0];
+    
+    // Buscar vedações (apenas as que têm vedacao_id definido)
+    const [vedacoes] = await connection.query(
+      'SELECT * FROM relatorio_vedacoes WHERE relatorio_id = ? AND vedacao_id IS NOT NULL ORDER BY id ASC',
+      [relatorio.id]
+    );
+    
+    console.log(`📋 Relatório recuperado para OS ${osId}: ${vedacoes.length} vedações`);
+    
+    res.json({
+      ...relatorio,
+      vedacoes
+    });
+  } catch (error) {
+    console.error('❌ Erro ao buscar relatório:', error.message);
+    res.status(500).json({ error: 'Erro ao buscar relatório' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// GET /api/relatorios - Buscar relatório por ID (com vedações)
+app.get('/api/relatorios', async (req, res) => {
+  let connection;
+  try {
+    const { id } = req.query;
+    
+    if (!id) {
+      return res.status(400).json({ error: 'ID do relatório não fornecido' });
+    }
+    
+    connection = await mysql.createConnection(dbConfig);
+    
+    // Buscar relatório principal
+    const [relatorios] = await connection.query(
+      'SELECT * FROM relatorio_cilindro WHERE id = ?',
+      [id]
+    );
+    
+    if (relatorios.length === 0) {
+      return res.json(null);
+    }
+    
+    const relatorio = relatorios[0];
+    
+    // Buscar vedações (todas, inclusive as sem vedacao_id)
+    const [vedacoes] = await connection.query(
+      'SELECT * FROM relatorio_vedacoes WHERE relatorio_id = ? ORDER BY id ASC',
+      [relatorio.id]
+    );
+    
+    console.log(`📋 Relatório ${id} recuperado: ${vedacoes.length} vedações`);
+    
+    res.json({
+      ...relatorio,
+      vedacoes
+    });
+  } catch (error) {
+    console.error('❌ Erro ao buscar relatório:', error.message);
+    res.status(500).json({ error: 'Erro ao buscar relatório' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// POST /api/relatorio-cilindro - Criar ou atualizar relatório
+app.post('/api/relatorio-cilindro', async (req, res) => {
+  let connection;
+  try {
+    const { osId, dados, vedacoes } = req.body;
+    
+    console.log('\n🔄 ===== POST /api/relatorio-cilindro =====');
+    console.log(`OS ID: ${osId}`);
+    console.log(`Dados recebidos:`, dados);
+    console.log(`Vedações recebidas:`, vedacoes);
+    console.log(`Quantidade de vedações: ${vedacoes?.length || 0}`);
+    
+    if (vedacoes && Array.isArray(vedacoes)) {
+      vedacoes.forEach((v, i) => {
+        console.log(`  [${i}] vedacaoId=${v.vedacaoId}, medidas='${v.medidas}', qtd=${v.quantidade}, troca=${v.troca}, inclusao=${v.inclusao}, usoId=${v.usoId}`);
+      });
+    }
+    
+    if (!osId) {
+      return res.status(400).json({ error: 'OS ID é obrigatório' });
+    }
+    
+    connection = await mysql.createConnection(dbConfig);
+    await connection.beginTransaction();
+    
+    // Verificar se já existe relatório
+    const [existentes] = await connection.query(
+      'SELECT id FROM relatorio_cilindro WHERE os_id = ?',
+      [osId]
+    );
+    
+    let relatorioId;
+    
+    if (existentes.length > 0) {
+      // Atualizar
+      relatorioId = existentes[0].id;
+      await connection.query(
+        `UPDATE relatorio_cilindro SET
+          haste_detalhe = ?, haste_medida = ?, haste_troca = ?,
+          camisa_detalhe = ?, camisa_medida = ?, camisa_troca = ?,
+          portico_detalhe = ?, portico_medida = ?, portico_troca = ?,
+          observacoes_vedacoes = ?
+         WHERE id = ?`,
+        [
+          dados.haste_detalhe || null, dados.haste_medida || null, dados.haste_troca || 'NAO',
+          dados.camisa_detalhe || null, dados.camisa_medida || null, dados.camisa_troca || 'NAO',
+          dados.portico_detalhe || null, dados.portico_medida || null, dados.portico_troca || 'NAO',
+          dados.observacoes_vedacoes || null,
+          relatorioId
+        ]
+      );
+      
+      // Deletar vedações antigas
+      await connection.query('DELETE FROM relatorio_vedacoes WHERE relatorio_id = ?', [relatorioId]);
+    } else {
+      // Criar novo
+      const [result] = await connection.query(
+        `INSERT INTO relatorio_cilindro (
+          os_id,
+          haste_detalhe, haste_medida, haste_troca,
+          camisa_detalhe, camisa_medida, camisa_troca,
+          portico_detalhe, portico_medida, portico_troca,
+          observacoes_vedacoes
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          osId,
+          dados.haste_detalhe || null, dados.haste_medida || null, dados.haste_troca || 'NAO',
+          dados.camisa_detalhe || null, dados.camisa_medida || null, dados.camisa_troca || 'NAO',
+          dados.portico_detalhe || null, dados.portico_medida || null, dados.portico_troca || 'NAO',
+          dados.observacoes_vedacoes || null
+        ]
+      );
+      relatorioId = result.insertId;
+    }
+    
+    // Inserir vedações
+    if (vedacoes && Array.isArray(vedacoes) && vedacoes.length > 0) {
+      console.log(`📋 Processando ${vedacoes.length} vedações para inserir:`);
+      
+      for (const ved of vedacoes) {
+        const vedacaoId = ved.vedacao_id || ved.vedacaoId || null;
+        const medidas = ved.medidas || null;
+        const quantidade = ved.quantidade || 1;
+        const troca = ved.troca ? 1 : 0;
+        const inclusao = ved.inclusao ? 1 : 0;
+        const usoId = ved.uso_id || ved.usoId || null;
+        
+        console.log(`  ➕ Vedação: ID=${vedacaoId}, Medidas=${medidas}, Qtd=${quantidade}, Troca=${troca}, Inclusão=${inclusao}, Uso=${usoId}`);
+        
+        await connection.query(
+          `INSERT INTO relatorio_vedacoes (
+            relatorio_id, vedacao_id, medidas, quantidade, troca, inclusao, uso_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [
+            relatorioId,
+            vedacaoId,
+            medidas,
+            quantidade,
+            troca,
+            inclusao,
+            usoId
+          ]
+        );
+      }
+      console.log(`✅ ${vedacoes.length} vedações inseridas com sucesso`);
+    } else {
+      console.log('⚠️ Nenhuma vedação para inserir');
+    }
+    
+    await connection.commit();
+    console.log(`✅ Relatório salvo para OS ${osId}: ${vedacoes?.length || 0} vedações`);
+    
+    res.json({ success: true, relatorioId });
+  } catch (error) {
+    if (connection) await connection.rollback();
+    console.error('❌ Erro ao salvar relatório:', error.message);
+    res.status(500).json({ error: `Erro ao salvar relatório: ${error.message}` });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// ==================== CONCLUIR ORDEM DE SERVIÇO ====================
+
+// Endpoint: Concluir OS (marcar como inativa e atualizar todas as peças e processos para concluído)
+app.put('/api/ordens-servico/:id/concluir', async (req, res) => {
+  let connection;
+  try {
+    const { id } = req.params;
+
+    if (!id) {
+      return res.status(400).json({ 
+        success: false, 
+        error: 'ID da OS é obrigatório' 
+      });
+    }
+
+    console.log(`✅ [PUT /api/ordens-servico/${id}/concluir] Iniciando conclusão da OS...`);
+    connection = await mysql.createConnection(dbConfig);
+
+    // Atualizar todos os processos da OS para "concluido"
+    const [updateProcessos] = await connection.execute(
+      `UPDATE processo 
+       SET status = 'concluido', data_fim_real = NOW() 
+       WHERE peca_id IN (SELECT id FROM peca WHERE os_id = ?)`,
+      [id]
+    );
+    console.log(`  ✅ ${updateProcessos.affectedRows} processos marcados como concluídos`);
+
+    // Atualizar todas as peças da OS para "inativa" (concluída)
+    const [updatePecas] = await connection.execute(
+      'UPDATE peca SET status = "inativa" WHERE os_id = ?',
+      [id]
+    );
+    console.log(`  ✅ ${updatePecas.affectedRows} peças marcadas como inativas (concluídas)`);
+
+    // Atualizar a OS para "inativa" (concluída) e registrar data_fim
+    const [updateOS] = await connection.execute(
+      'UPDATE os SET status = "inativa", data_fim = NOW() WHERE id = ?',
+      [id]
+    );
+    console.log(`  ✅ OS marcada como inativa (concluída)`);
+
+    if (updateOS.affectedRows === 0) {
+      await connection.end();
+      return res.status(404).json({ 
+        success: false, 
+        error: 'OS não encontrada' 
+      });
+    }
+
+    await connection.end();
+
+    console.log(`✅✅✅ [PUT] OS ${id} concluída com SUCESSO!`);
+    return res.json({ 
+      success: true, 
+      message: 'OS concluída com sucesso! Todas as peças e processos foram atualizados.',
+      atualizacoes: {
+        processos: updateProcessos.affectedRows,
+        pecas: updatePecas.affectedRows,
+        os: updateOS.affectedRows
+      }
+    });
+  } catch (error) {
+    console.error(`❌ [PUT] Erro ao concluir OS:`, error.message);
+    try {
+      await connection?.end();
+    } catch (_) {}
+    return res.status(500).json({ 
+      success: false, 
+      error: `Erro ao concluir OS: ${error.message}` 
+    });
+  }
+});
+
+// ==================== METAS MENSAIS ====================
+
+// Rota: Obter metas de um ano
+app.get('/api/metas/:ano', async (req, res) => {
+  try {
+    const { ano } = req.params;
+    
+    const connection = await mysql.createConnection(dbConfig);
+    const [metas] = await connection.query(
+      'SELECT * FROM metas_mensais WHERE ano = ? ORDER BY mes ASC',
+      [ano]
+    );
+    await connection.end();
+
+    return res.json({ success: true, metas });
+  } catch (error) {
+    console.error('Erro ao obter metas:', error.message);
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Rota: Atualizar meta mensal
+app.put('/api/metas/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { percentual_estimado, percentual_atual } = req.body;
+
+    if (percentual_estimado === undefined || percentual_atual === undefined) {
+      return res.status(400).json({ 
+        success: false, 
+        error: 'Percentuais estimado e atual são obrigatórios' 
+      });
+    }
+
+    const connection = await mysql.createConnection(dbConfig);
+    const [result] = await connection.query(
+      'UPDATE metas_mensais SET percentual_estimado = ?, percentual_atual = ? WHERE id = ?',
+      [percentual_estimado, percentual_atual, id]
+    );
+    await connection.end();
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ success: false, error: 'Meta não encontrada' });
+    }
+
+    console.log(`✅ Meta #${id} atualizada: Estimado ${percentual_estimado}% | Atual ${percentual_atual}%`);
+    return res.json({ success: true, message: 'Meta atualizada com sucesso' });
+  } catch (error) {
+    console.error('Erro ao atualizar meta:', error.message);
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ==================== APIs POP (Ponto de Operação) ====================
+// Containers (POPs)
+app.get('/api/pop/containers', async (req, res) => {
+  let connection;
+  try {
+    connection = await mysql.createConnection(dbConfig);
+    const [rows] = await connection.query(
+      'SELECT id, codigo, nome, descricao_tarefa, status, criado_em, atualizado_em FROM pop_container ORDER BY atualizado_em DESC, id DESC'
+    );
+    res.json(rows);
+  } catch (error) {
+    console.error('❌ Erro ao buscar POPs:', error.message);
+    res.status(500).json({ error: 'Erro ao buscar POPs' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+app.post('/api/pop/containers', async (req, res) => {
+  let connection;
+  try {
+    connection = await mysql.createConnection(dbConfig);
+    const { codigo, nome, descricao_tarefa, status = 'pendente' } = req.body;
+    if (!nome) return res.status(400).json({ error: 'Nome da POP é obrigatório' });
+
+    let codigoFinal = codigo;
+    if (!codigoFinal) {
+      const [maxRows] = await connection.query('SELECT MAX(codigo) AS maxCodigo FROM pop_container');
+      const maxCodigo = maxRows?.[0]?.maxCodigo || 0;
+      codigoFinal = maxCodigo + 1;
+    }
+
+    const [result] = await connection.query(
+      'INSERT INTO pop_container (codigo, nome, descricao_tarefa, status) VALUES (?, ?, ?, ?)',
+      [codigoFinal, nome, descricao_tarefa || null, status]
+    );
+    res.json({ id: result.insertId, codigo: codigoFinal });
+  } catch (error) {
+    console.error('❌ Erro ao criar container:', error.message);
+    const isDuplicate = error.message.includes('Duplicate') || error.code === 'ER_DUP_ENTRY';
+    res.status(500).json({ error: isDuplicate ? 'Código de POP já existe!' : 'Erro ao criar POP' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// PUT container
+app.put('/api/pop/containers', async (req, res) => {
+  let connection;
+  try {
+    connection = await mysql.createConnection(dbConfig);
+    const { id, nome, descricao_tarefa, status } = req.body;
+    if (!id) return res.status(400).json({ error: 'ID da POP é obrigatório' });
+    await connection.query(
+      'UPDATE pop_container SET nome = ?, descricao_tarefa = ?, status = ? WHERE id = ?',
+      [nome, descricao_tarefa || null, status || 'pendente', id]
+    );
+    res.json({ success: true });
+  } catch (error) {
+    console.error('❌ Erro ao atualizar container:', error.message);
+    res.status(500).json({ error: 'Erro ao atualizar POP' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// Peças (parts) dentro da POP
+app.get('/api/pop/pecas', async (req, res) => {
+  let connection;
+  try {
+    connection = await mysql.createConnection(dbConfig);
+    const { osId, popId } = req.query;
+    let query = `SELECT id, pop_id, os_id, nome, descricao, dados_json, status, criado_em, atualizado_em FROM pop_peca`;
+    const params = [];
+    const where = [];
+    if (osId) { where.push('os_id = ?'); params.push(osId); }
+    if (popId) { where.push('pop_id = ?'); params.push(popId); }
+    if (where.length) query += ' WHERE ' + where.join(' AND ');
+    query += ' ORDER BY atualizado_em DESC, id DESC';
+    const [rows] = await connection.query(query, params);
+    const parsed = rows.map((row) => {
+      try {
+        // MySQL JSON fields can already arrive as objects; avoid double parsing.
+        if (!row.dados_json) return { ...row, dados_json: {} };
+        if (typeof row.dados_json === 'object') return { ...row, dados_json: row.dados_json };
+        return { ...row, dados_json: JSON.parse(row.dados_json) };
+      } catch (err) {
+        console.error('⚠️ Erro ao parsear dados_json da peça', row.id, err.message);
+        return { ...row, dados_json: {} };
+      }
+    });
+    console.log('📋 Peças retornadas:', parsed.length);
+    res.json(parsed);
+  } catch (error) {
+    console.error('❌ Erro ao buscar peças:', error.message);
+    res.status(500).json({ error: 'Erro ao buscar peças' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// POST nova peça
+app.post('/api/pop/pecas', async (req, res) => {
+  let connection;
+  try {
+    connection = await mysql.createConnection(dbConfig);
+    const { pop_id, os_id, nome, descricao, dados_json, status = 'pendente' } = req.body;
+    console.log('📥 POST /api/pop/pecas recebido:', { pop_id, os_id, nome, temDescricao: !!descricao, temDadosJson: !!dados_json, status });
+    if (!nome) return res.status(400).json({ error: 'Nome da peça é obrigatório' });
+    if (!pop_id) return res.status(400).json({ error: 'POP ID é obrigatório para criar peça' });
+    
+    // Gerar numero_pop único GLOBALMENTE (não por POP, pois a constraint é UNIQUE global)
+    const [maxRows] = await connection.query('SELECT MAX(numero_pop) AS maxNumero FROM pop_peca');
+    const proximoNumero = (maxRows[0]?.maxNumero || 0) + 1;
+    
+    const dados_json_str = typeof dados_json === 'string' ? dados_json : JSON.stringify(dados_json || {});
+    const [result] = await connection.query(
+      'INSERT INTO pop_peca (pop_id, os_id, nome, descricao, dados_json, status, numero_pop) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [pop_id, os_id || null, nome, descricao || null, dados_json_str, status, proximoNumero]
+    );
+    console.log(`✅ Peça criada no POP ${pop_id}: ID ${result.insertId}, numero_pop ${proximoNumero}`);
+    res.json({ id: result.insertId, pop_id, numero_pop: proximoNumero, message: 'Peça criada com sucesso' });
+  } catch (error) {
+    console.error('❌ Erro ao criar peça:', error.message);
+    res.status(500).json({ error: `Erro ao criar peça: ${error.message}` });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// PUT atualizar peça
+app.put('/api/pop/pecas', async (req, res) => {
+  let connection;
+  try {
+    connection = await mysql.createConnection(dbConfig);
+    const { id, nome, descricao, dados_json, status } = req.body;
+    if (!id) return res.status(400).json({ error: 'ID da peça é obrigatório' });
+    const dados_json_str = dados_json ? (typeof dados_json === 'string' ? dados_json : JSON.stringify(dados_json)) : null;
+    await connection.query(
+      'UPDATE pop_peca SET nome = ?, descricao = ?, dados_json = ?, status = ? WHERE id = ?',
+      [nome, descricao || null, dados_json_str, status || 'pendente', id]
+    );
+    res.json({ message: 'Peça atualizada com sucesso' });
+  } catch (error) {
+    console.error('❌ Erro ao atualizar peça:', error.message);
+    res.status(500).json({ error: 'Erro ao atualizar peça' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// DELETE peça
+app.delete('/api/pop/pecas', async (req, res) => {
+  let connection;
+  try {
+    connection = await mysql.createConnection(dbConfig);
+    const { id } = req.query;
+    if (!id) return res.status(400).json({ error: 'ID da peça é obrigatório' });
+
+    // Buscar fotos para remover arquivos
+    const [fotos] = await connection.query('SELECT url FROM pop_foto WHERE peca_id = ?', [id]);
+    for (const foto of fotos) {
+      if (foto.url) {
+        const filePath = path.join(__dirname, 'CHAT_IMG', foto.url.replace('/CHAT_IMG/', ''));
+        if (fs.existsSync(filePath)) {
+          try {
+            fs.unlinkSync(filePath);
+            console.log(`🗑️ Arquivo foto removido: ${filePath}`);
+          } catch (err) {
+            console.error(`⚠️ Falha ao remover arquivo ${filePath}:`, err.message);
+          }
+        }
+      }
+    }
+
+    // Remover dependências
+    await connection.query('DELETE FROM pop_foto WHERE peca_id = ?', [id]);
+    await connection.query('DELETE FROM pop_processo WHERE peca_id = ?', [id]);
+
+    const [result] = await connection.query('DELETE FROM pop_peca WHERE id = ?', [id]);
+    console.log(`✅ Peça ${id} deletada (mais fotos e processos associados)`);
+    res.json({ message: 'Peça deletada com sucesso' });
+  } catch (error) {
+    console.error('❌ Erro ao deletar peça:', error.message);
+    res.status(500).json({ error: 'Erro ao deletar peça' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// GET processos de uma peça
+app.get('/api/pop/processos', async (req, res) => {
+  let connection;
+  try {
+    connection = await mysql.createConnection(dbConfig);
+    const { pecaId } = req.query;
+    if (!pecaId) return res.status(400).json({ error: 'pecaId é obrigatório' });
+    
+    const [rows] = await connection.query(
+      'SELECT id, peca_id, nome, descricao, status, observacao, criado_em FROM pop_processo WHERE peca_id = ? ORDER BY id ASC',
+      [pecaId]
+    );
+    console.log(`🔧 Processos da peça ${pecaId}: ${rows.length} encontrados`);
+    res.json(rows);
+  } catch (error) {
+    console.error('❌ Erro ao buscar processos:', error.message);
+    res.status(500).json({ error: 'Erro ao buscar processos' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// POST novo processo
+app.post('/api/pop/processos', async (req, res) => {
+  let connection;
+  try {
+    connection = await mysql.createConnection(dbConfig);
+    const { pecaId, nome, descricao, status = 'nao_iniciado', observacao } = req.body;
+    if (!pecaId || !nome) return res.status(400).json({ error: 'pecaId e nome são obrigatórios' });
+    
+    const [result] = await connection.query(
+      'INSERT INTO pop_processo (peca_id, nome, descricao, status, observacao) VALUES (?, ?, ?, ?, ?)',
+      [pecaId, nome, descricao || null, status, observacao || null]
+    );
+    console.log(`✅ Processo criado: ID ${result.insertId}`);
+    res.json({ id: result.insertId, message: 'Processo criado com sucesso' });
+  } catch (error) {
+    console.error('❌ Erro ao criar processo:', error.message);
+    res.status(500).json({ error: 'Erro ao criar processo' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// PUT atualizar processo
+app.put('/api/pop/processos', async (req, res) => {
+  let connection;
+  try {
+    connection = await mysql.createConnection(dbConfig);
+    const { id, nome, descricao, status, observacao } = req.body;
+    if (!id) return res.status(400).json({ error: 'ID do processo é obrigatório' });
+    
+    const [result] = await connection.query(
+      'UPDATE pop_processo SET nome = ?, descricao = ?, status = ?, observacao = ? WHERE id = ?',
+      [nome, descricao || null, status || 'nao_iniciado', observacao || null, id]
+    );
+    console.log(`✅ Processo ${id} atualizado`);
+    res.json({ message: 'Processo atualizado com sucesso' });
+  } catch (error) {
+    console.error('❌ Erro ao atualizar processo:', error.message);
+    res.status(500).json({ error: 'Erro ao atualizar processo' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// DELETE processo
+app.delete('/api/pop/processos', async (req, res) => {
+  let connection;
+  try {
+    connection = await mysql.createConnection(dbConfig);
+    const { id } = req.query;
+    if (!id) return res.status(400).json({ error: 'ID do processo é obrigatório' });
+    
+    const [result] = await connection.query('DELETE FROM pop_processo WHERE id = ?', [id]);
+    console.log(`✅ Processo ${id} deletado`);
+    res.json({ message: 'Processo deletado com sucesso' });
+  } catch (error) {
+    console.error('❌ Erro ao deletar processo:', error.message);
+    res.status(500).json({ error: 'Erro ao deletar processo' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// GET fotos de uma peça
+app.get('/api/pop/fotos', async (req, res) => {
+  let connection;
+  try {
+    connection = await mysql.createConnection(dbConfig);
+    const { pecaId } = req.query;
+    if (!pecaId) return res.status(400).json({ error: 'pecaId é obrigatório' });
+    
+    const [rows] = await connection.query(
+      'SELECT id, peca_id, descricao, url, criado_em FROM pop_foto WHERE peca_id = ? ORDER BY id DESC',
+      [pecaId]
+    );
+    console.log(`📸 Fotos da peça ${pecaId}: ${rows.length} encontradas`);
+    res.json(rows);
+  } catch (error) {
+    console.error('❌ Erro ao buscar fotos:', error.message);
+    res.status(500).json({ error: 'Erro ao buscar fotos' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// POST upload de foto
+app.post('/api/pop/fotos', upload.single('arquivo'), async (req, res) => {
+  let connection;
+  try {
+    const { pecaId, descricao } = req.body;
+    if (!pecaId || !descricao) return res.status(400).json({ error: 'pecaId e descricao são obrigatórios' });
+    if (!req.file) return res.status(400).json({ error: 'Nenhum arquivo enviado' });
+    
+    // Criar diretório se não existir
+    const popImagesDir = path.join(__dirname, 'CHAT_IMG', 'POP');
+    if (!fs.existsSync(popImagesDir)) {
+      fs.mkdirSync(popImagesDir, { recursive: true });
+    }
+    
+    // Gerar nome único para o arquivo
+    const timestamp = Date.now();
+    const ext = path.extname(req.file.originalname);
+    const fileName = `peca_${pecaId}_${timestamp}${ext}`;
+    const filePath = path.join(popImagesDir, fileName);
+    
+    // Salvar arquivo no disco
+    fs.writeFileSync(filePath, req.file.buffer);
+    const urlRelativa = `/CHAT_IMG/POP/${fileName}`;
+    
+    // Salvar no banco de dados
+    connection = await mysql.createConnection(dbConfig);
+    const [result] = await connection.query(
+      'INSERT INTO pop_foto (peca_id, descricao, url) VALUES (?, ?, ?)',
+      [pecaId, descricao, urlRelativa]
+    );
+    
+    console.log(`✅ Foto enviada: ${fileName}`);
+    res.json({ 
+      id: result.insertId, 
+      url: urlRelativa, 
+      message: 'Foto enviada com sucesso' 
+    });
+  } catch (error) {
+    console.error('❌ Erro ao fazer upload de foto:', error.message);
+    res.status(500).json({ error: 'Erro ao fazer upload de foto' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// DELETE foto
+app.delete('/api/pop/fotos', async (req, res) => {
+  let connection;
+  try {
+    connection = await mysql.createConnection(dbConfig);
+    const { id } = req.query;
+    if (!id) return res.status(400).json({ error: 'ID da foto é obrigatório' });
+    
+    // Buscar foto para deletar arquivo
+    const [rows] = await connection.query('SELECT url FROM pop_foto WHERE id = ?', [id]);
+    if (rows.length > 0 && rows[0].url) {
+      const filePath = path.join(__dirname, 'CHAT_IMG', rows[0].url.replace('/CHAT_IMG/', ''));
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+        console.log(`✅ Arquivo deletado: ${filePath}`);
+      }
+    }
+    
+    const [result] = await connection.query('DELETE FROM pop_foto WHERE id = ?', [id]);
+    console.log(`✅ Foto ${id} deletada do banco`);
+    res.json({ message: 'Foto deletada com sucesso' });
+  } catch (error) {
+    console.error('❌ Erro ao deletar foto:', error.message);
+    res.status(500).json({ error: 'Erro ao deletar foto' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// ==================== FOTOS CAMPO (Associação foto → campo dinâmico) ====================
+
+// GET /api/pop/fotos/campo - Recuperar fotos associadas a um campo dinâmico
+app.get('/api/pop/fotos/campo', async (req, res) => {
+  let connection;
+  try {
+    connection = await mysql.createConnection(dbConfig);
+    const { pecaId, campoNome } = req.query;
+
+    if (!pecaId || !campoNome) {
+      return res.status(400).json({ error: 'pecaId e campoNome são obrigatórios' });
+    }
+
+    const rows = await connection.execute(
+      `SELECT pfc.id, pfc.status_campo, pf.url, pf.descricao
+       FROM pop_foto_campo pfc
+       JOIN pop_foto pf ON pfc.foto_id = pf.id
+       WHERE pfc.peca_id = ? AND pfc.campo_nome = ?
+       ORDER BY pfc.status_campo ASC, pfc.criado_em DESC`,
+      [pecaId, campoNome]
+    );
+
+    res.json(rows[0] || []);
+  } catch (err) {
+    console.error('Erro ao recuperar fotos do campo:', err);
+    res.status(500).json({ error: 'Erro ao recuperar fotos' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// DELETE /api/pop/fotos/campo - Remover associação foto-campo
+app.delete('/api/pop/fotos/campo', async (req, res) => {
+  let connection;
+  try {
+    connection = await mysql.createConnection(dbConfig);
+    const { fotoCampoId } = req.query;
+
+    if (!fotoCampoId) {
+      return res.status(400).json({ error: 'fotoCampoId é obrigatório' });
+    }
+
+    await connection.execute(
+      'DELETE FROM pop_foto_campo WHERE id = ?',
+      [fotoCampoId]
+    );
+
+    res.json({ message: 'Associação deletada com sucesso' });
+  } catch (err) {
+    console.error('Erro ao deletar associação:', err);
+    res.status(500).json({ error: 'Erro ao deletar associação' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// ==================== FIM APIs POP ====================
+// ==================== FOTOS CAMPO (Associação foto → campo dinâmico) ====================
+// POST /api/pop/fotos/campo - Associar foto a um campo dinâmico com status
+app.post('/api/pop/fotos/campo', async (req, res) => {
+  let connection;
+  try {
+    connection = await mysql.createConnection(dbConfig);
+    const { fotoId, pecaId, campoNome, statusCampo } = req.body;
+
+    console.log('📤 POST /api/pop/fotos/campo recebido');
+    console.log('   fotoId:', fotoId);
+    console.log('   pecaId:', pecaId);
+    console.log('   campoNome:', campoNome);
+    console.log('   statusCampo:', statusCampo);
+
+    if (!fotoId || !pecaId || !campoNome || !statusCampo) {
+      console.error('❌ Parâmetros obrigatórios faltando');
+      return res.status(400).json({ 
+        error: 'Parâmetros obrigatórios faltando',
+        recebido: { fotoId, pecaId, campoNome, statusCampo }
+      });
+    }
+
+    // Verificar se a foto existe
+    const [fotoExists] = await connection.execute(
+      'SELECT id FROM pop_foto WHERE id = ?',
+      [fotoId]
+    );
+
+    if (!fotoExists || fotoExists.length === 0) {
+      console.error('❌ Foto não encontrada:', fotoId);
+      return res.status(400).json({ error: `Foto com ID ${fotoId} não existe` });
+    }
+
+    console.log('✅ Foto encontrada, inserindo associação...');
+
+    const result = await connection.execute(
+      'INSERT INTO pop_foto_campo (foto_id, peca_id, campo_nome, status_campo) VALUES (?, ?, ?, ?)',
+      [fotoId, pecaId, campoNome, statusCampo]
+    );
+
+    const associacaoId = result[0].insertId;
+    console.log(`✅ Associação criada com sucesso! ID: ${associacaoId}`);
+    console.log(`   Foto ${fotoId} → Campo "${campoNome}" (Status: ${statusCampo})`);
+
+    res.json({ 
+      id: associacaoId, 
+      message: 'Foto associada com sucesso',
+      dados: { fotoId, pecaId, campoNome, statusCampo }
+    });
+  } catch (err) {
+    console.error('❌ Erro ao associar foto:', err.message);
+    console.error(err.stack);
+    res.status(500).json({ error: `Erro ao associar foto: ${err.message}` });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// GET /api/pop/fotos/campo - Recuperar fotos associadas a um campo dinâmico
+app.get('/api/pop/fotos/campo', async (req, res) => {
+  let connection;
+  try {
+    connection = await mysql.createConnection(dbConfig);
+    const { pecaId, campoNome } = req.query;
+
+    if (!pecaId || !campoNome) {
+      return res.status(400).json({ error: 'pecaId e campoNome são obrigatórios' });
+    }
+
+    const rows = await connection.execute(
+      `SELECT pfc.id, pfc.status_campo, pf.url, pf.descricao
+       FROM pop_foto_campo pfc
+       JOIN pop_foto pf ON pfc.foto_id = pf.id
+       WHERE pfc.peca_id = ? AND pfc.campo_nome = ?
+       ORDER BY pfc.status_campo ASC, pfc.criado_em DESC`,
+      [pecaId, campoNome]
+    );
+
+    res.json(rows[0] || []);
+  } catch (err) {
+    console.error('Erro ao recuperar fotos do campo:', err);
+    res.status(500).json({ error: 'Erro ao recuperar fotos' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// DELETE /api/pop/fotos/campo - Remover associação foto-campo
+app.delete('/api/pop/fotos/campo', async (req, res) => {
+  let connection;
+  try {
+    connection = await mysql.createConnection(dbConfig);
+    const { fotoCampoId } = req.query;
+
+    if (!fotoCampoId) {
+      return res.status(400).json({ error: 'fotoCampoId é obrigatório' });
+    }
+
+    await connection.execute(
+      'DELETE FROM pop_foto_campo WHERE id = ?',
+      [fotoCampoId]
+    );
+
+    res.json({ message: 'Associação deletada com sucesso' });
+  } catch (err) {
+    console.error('Erro ao deletar associação:', err);
+    res.status(500).json({ error: 'Erro ao deletar associação' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// ==================== EXPORTAÇÃO DE PDF POP ====================
+
+// Rota: Exportar POP como PDF e enviar para download
+app.post('/api/pop/exportar-pdf', async (req, res) => {
+  try {
+    console.log('📥 Requisição recebida em /api/pop/exportar-pdf');
+    console.log('📦 Body da requisição:', JSON.stringify(req.body, null, 2));
+
+    const { dados } = req.body;
+
+    console.log('📋 Dados extraído:', dados);
+    console.log('📋 Tipo de dados:', typeof dados);
+    console.log('📋 Dados é null?', dados === null);
+    console.log('📋 Dados é undefined?', dados === undefined);
+
+    if (!dados) {
+      console.error('❌ Dados do POP não fornecidos - dados é falsy');
+      return res.status(400).json({ 
+        error: 'Dados do POP são obrigatórios',
+        recebido: req.body
+      });
+    }
+
+    console.log('✅ Dados válido, prosseguindo...');
+    console.log('📥 Gerando PDF do POP...');
+    console.log('📋 Dados recebidos:', JSON.stringify(dados, null, 2));
+
+    if (!dados.pecas || dados.pecas.length === 0) {
+      console.error('❌ Nenhuma peça no POP');
+      return res.status(400).json({ error: 'POP sem peças não pode ser exportado' });
+    }
+
+    // Buscar imagens associadas a cada campo dinâmico
+    console.log('📸 Buscando imagens associadas...');
+    for (const peca of dados.pecas) {
+      const dadosJson = typeof peca.dados_json === 'string' ? JSON.parse(peca.dados_json) : peca.dados_json;
+      const camposDinamicos = Object.keys(dadosJson).filter((k) => !k.endsWith('_status'));
+
+      peca.imagens_campos = {};
+
+      for (const campo of camposDinamicos) {
+        try {
+          const [rows] = await mysql.createConnection(dbConfig).then(conn => {
+            const promise = conn.execute(
+              `SELECT pfc.id, pfc.status_campo, pf.url, pf.descricao
+               FROM pop_foto_campo pfc
+               JOIN pop_foto pf ON pfc.foto_id = pf.id
+               WHERE pfc.peca_id = ? AND pfc.campo_nome = ?
+               ORDER BY pfc.criado_em DESC`,
+              [peca.id, campo]
+            );
+            conn.end();
+            return promise;
+          });
+          
+          if (rows && rows.length > 0) {
+            // Converter imagens para base64 com resolução robusta de caminho
+            const imagensComBase64 = rows.map((img) => {
+              try {
+                const candidatos = [];
+
+                // URL absoluta já vem pronta
+                if (path.isAbsolute(img.url)) {
+                  candidatos.push(img.url);
+                }
+
+                // URL relativa iniciando com /
+                if (img.url?.startsWith('/')) {
+                  candidatos.push(path.join(__dirname, img.url.replace(/^\//, '')));
+                }
+
+                // URL relativa sem barra inicial
+                if (!path.isAbsolute(img.url)) {
+                  candidatos.push(path.join(__dirname, img.url));
+                }
+
+                // Tentativa extra: usar apenas o basename na pasta padrão de upload
+                candidatos.push(path.join(__dirname, 'CHAT_IMG', 'POP', path.basename(img.url)));
+
+                let caminhoValido = candidatos.find((c) => fs.existsSync(c));
+
+                if (!caminhoValido) {
+                  console.warn(`   ⚠️ Arquivo não encontrado para URL '${img.url}'. Tentativas: ${candidatos.join(' | ')}`);
+                  return img;
+                }
+
+                console.log(`   🔍 Lendo imagem: ${caminhoValido}`);
+                const imageData = fs.readFileSync(caminhoValido);
+                const base64 = imageData.toString('base64');
+                const ext = path.extname(caminhoValido).toLowerCase();
+                const mimeType = ext === '.png' ? 'image/png' : ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : 'image/webp';
+                console.log(`   ✅ Imagem convertida (${ext || 'sem-ext'}): ${imageData.length} bytes`);
+                return {
+                  ...img,
+                  base64: `data:${mimeType};base64,${base64}`,
+                  original_url: img.url,
+                  caminho_usado: caminhoValido
+                };
+              } catch (err) {
+                console.warn(`   ⚠️ Erro ao converter imagem para base64:`, err.message);
+                return img;
+              }
+            });
+
+            peca.imagens_campos[campo] = imagensComBase64;
+            console.log(`   ✅ Campo "${campo}": ${imagensComBase64.length} imagem(ns) convertidas`);
+          }
+        } catch (err) {
+          console.warn(`   ⚠️ Erro ao buscar imagens para campo "${campo}":`, err.message);
+        }
+      }
+    }
+
+    const pdfBuffer = await gerarPDFPop(dados);
+    
+    if (!pdfBuffer) {
+      console.error('❌ PDF buffer vazio');
+      return res.status(500).json({ error: 'Erro ao gerar PDF: buffer vazio' });
+    }
+
+    const agora = new Date();
+    const dataStr = agora.toISOString().slice(0, 10);
+    const horaStr = agora.toTimeString().slice(0, 8).replace(/:/g, '-');
+    const fileName = `POP_${dados.pop_codigo || 'DRAFT'}_${dataStr}_${horaStr}.pdf`;
+
+    // Salvar cópia em Downloads (caso Windows)
+    try {
+      const downloadDir = path.join(os.homedir(), 'Downloads');
+      if (!fs.existsSync(downloadDir)) {
+        fs.mkdirSync(downloadDir, { recursive: true });
+      }
+      const { fullPath: downloadPath, fileName: downloadName } = getUniquePath(downloadDir, fileName);
+      fs.writeFileSync(downloadPath, pdfBuffer);
+      console.log('📂 PDF salvo em Downloads:', downloadPath);
+      
+      // Retornar confirmação de sucesso
+      res.setHeader('Content-Type', 'application/json');
+      return res.json({ 
+        sucesso: true, 
+        mensagem: 'PDF gerado e salvo em Downloads',
+        arquivo: downloadName,
+        caminho: downloadPath
+      });
+    } catch (err) {
+      console.error('❌ Erro ao salvar em Downloads:', err.message);
+      return res.status(500).json({ error: `Erro ao salvar PDF: ${err.message}` });
+    }
+  } catch (error) {
+    console.error('❌ Erro ao gerar PDF do POP:', error.message);
+    console.error(error.stack);
+    return res.status(500).json({ error: `Erro ao gerar PDF: ${error.message}` });
+  }
+});
+
+// ==================== FIM APIs POP ====================
+
+// 404 handler (DEVE SER A ÚLTIMA ROTA!)
 app.use((req, res) => {
   res.status(404).json({ error: 'Rota não encontrada' });
 });
 
-// Error handler
-app.use((err, req, res, next) => {
-  console.error('Erro:', err);
-  res.status(500).json({ error: 'Erro interno do servidor' });
-});
+// ==================== FIM METAS MENSAIS ====================
 
-// Start server
+
 async function startServer() {
   const dbConnected = await testConnection();
   

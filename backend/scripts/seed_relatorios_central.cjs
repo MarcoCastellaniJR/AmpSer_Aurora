@@ -88,16 +88,17 @@ async function seedOne(conn, { osCodigo, osNumero, osDescricao, empresaId, obser
       HASTE_07: { sim: 1, troca: 1, observacao: 'Troca completa' },
     }),
     ...buildItens('CAMISA', {
-      CAMISA_01: { sim: 1, dimensao: '100mm', observacao: 'Brunimento' },
-      CAMISA_05: { sim: 1, troca: 1, observacao: 'Camisa danificada' },
+      CAMISA_01: { sim: 1, dimensao: '100mm', observacao: 'Medida base' },
+      CAMISA_04: { sim: 1, observacao: 'Brunimento' },
+      CAMISA_08: { sim: 1, troca: 1, observacao: 'Camisa danificada' },
     }),
     ...buildItens('CABECOTE_DIANTEIRO', {
       CABECOTE_DIANT_01: { sim: 1, observacao: 'Face irregular' },
-      CABECOTE_DIANT_04: { sim: 1, troca: 1, observacao: 'Necessita troca' },
+      CABECOTE_DIANT_06: { sim: 1, troca: 1, observacao: 'Necessita troca' },
     }),
     ...buildItens('CABECOTE_TRASEIRO', {
-      CABECOTE_TRAS_02: { sim: 1, observacao: 'Brunimento leve' },
-      CABECOTE_TRAS_04: { sim: 1, troca: 1, observacao: 'Troca recomendada' },
+      CABECOTE_TRAS_02: { sim: 1, observacao: 'Adequação leve' },
+      CABECOTE_TRAS_05: { sim: 1, troca: 1, observacao: 'Troca recomendada' },
     }),
     ...buildItens('EMBOLO', {
       EMBOLO_01: { sim: 1, dimensao: '95mm', observacao: 'Desgaste uniforme' },

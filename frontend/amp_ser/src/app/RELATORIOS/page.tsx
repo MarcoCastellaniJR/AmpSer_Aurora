@@ -5,6 +5,17 @@ import "./relatorios_design.scss";
 import "./relatorios_header.css";
 import { ITEM_CODES, initSecaoData, mergeSecaoData, prepareItensForSave } from "./relatorioItemCodes";
 
+function getApiUrl(): string {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return 'http://localhost:5000';
+    }
+    return `http://${host}:5000`;
+  }
+  return 'http://localhost:5000';
+}
+
 export default function RelatorioCilindro() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -30,6 +41,15 @@ export default function RelatorioCilindro() {
   const [oCurso, setOCurso] = useState("");
   const [vedacionesData, setVedacionesData] = useState<any[]>([]);
   const [observacoesVedacoes, setObservacoesVedacoes] = useState<string>('');
+  const [hasteDetalhe, setHasteDetalhe] = useState<string>('');
+  const [hasteMedida, setHasteMedida] = useState<string>('');
+  const [hasteTroca, setHasteTroca] = useState<string>('NAO');
+  const [camisaDetalhe, setCamisaDetalhe] = useState<string>('');
+  const [camisaMedida, setCamisaMedida] = useState<string>('');
+  const [camisaTroca, setCamisaTroca] = useState<string>('NAO');
+  const [porticoDetalhe, setPorticoDetalhe] = useState<string>('');
+  const [porticoMedida, setPorticoMedida] = useState<string>('');
+  const [porticoTroca, setPorticoTroca] = useState<string>('NAO');
   const [hasteServicosData, setHasteServicosData] = useState<any[]>([]);
   const [observacoesHaste, setObservacoesHaste] = useState<string>('');
   const [camisaServicosData, setCamisaServicosData] = useState<any[]>([]);
@@ -53,7 +73,7 @@ export default function RelatorioCilindro() {
   const [relatorioId, setRelatorioId] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [materiaisPraCompra, setMateriaisPraCompra] = useState<Array<{ id: string; secao: string; medidas: string; material: string }>>([]);
+  const [materiaisPraCompra, setMateriaisPraCompra] = useState<Array<{ id: string; secao: string; medidas: string; material: string; nome?: string; quantidade?: number; isManual?: boolean; persisted?: boolean }>>([]);
   const [isDirty, setIsDirty] = useState(false);
   const [isLoadingRelatorio, setIsLoadingRelatorio] = useState(false);
 
@@ -172,9 +192,11 @@ export default function RelatorioCilindro() {
         const data = await res.json();
         setTecnico(data.tecnico || "");
         // data_criacao comes from DB, likely as string or Date object
-        const dataStr = data.data_criacao 
-          ? new Date(data.data_criacao).toISOString().split('T')[0] 
-          : new Date().toISOString().slice(0, 10);
+        const dataStr = data.data_relatorio
+          ? new Date(data.data_relatorio).toISOString().split('T')[0]
+          : data.data_criacao
+            ? new Date(data.data_criacao).toISOString().split('T')[0]
+            : new Date().toISOString().slice(0, 10);
         setData(dataStr);
         setEmpresa(data.empresa_nome || "");
         setNfConserto(data.nf_conserto || "");
@@ -203,6 +225,7 @@ export default function RelatorioCilindro() {
 
         // Usar mergeSecaoData para garantir que TODOS os itens estejam presentes com códigos únicos
         // Vedações continuam usando estrutura antiga
+        console.log('📥 Vedações recebidas do backend:', data.vedacoes);
         if (data.vedacoes && data.vedacoes.length > 0) {
           setVedacionesData(data.vedacoes.map((item: any) => ({
             ...item,
@@ -226,6 +249,7 @@ export default function RelatorioCilindro() {
         // Helper para gerar ID consistente (ex: Haste -> material_haste)
         const buildMaterialId = (secao: string) => {
           const s = secao.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          if (s.includes('portico')) return 'material_portico_de_oleo';
           if (s.includes('haste')) return 'material_haste';
           if (s.includes('camisa')) return 'material_camisa';
           if (s.includes('cabe')) return s.includes('diante') ? 'material_cabecote_dianteiro' : 'material_cabecote_traseiro';
@@ -240,10 +264,19 @@ export default function RelatorioCilindro() {
 
         // Carregar materiais para compra salvos com IDs alinhados ao autogerado
         if (data.materiaisPraCompra && Array.isArray(data.materiaisPraCompra) && data.materiaisPraCompra.length > 0) {
-          setMateriaisPraCompra(data.materiaisPraCompra.map((m: any) => ({ 
-            ...m, 
-            id: buildMaterialId(m.secao || '') 
-          })));
+          setMateriaisPraCompra(data.materiaisPraCompra.map((m: any) => {
+            const isManual = m.isManual || m.is_manual === 1 || false;
+            return {
+              id: isManual ? `material_manual_${m.id}` : buildMaterialId(m.secao || ''),
+              secao: m.secao || '',
+              medidas: m.medidas || '',
+              material: m.material || '',
+              nome: m.nome || '',
+              quantidade: m.quantidade || 1,
+              isManual: isManual,
+              persisted: true,
+            };
+          }));
         }
         
         setIsDirty(false);
@@ -282,6 +315,63 @@ export default function RelatorioCilindro() {
           setOsIdState(osData.id || osData.osId || osId || null);
           console.log('Dados da OS carregados:', { codigo, numeroCodigo, descricao: osData.descricao });
           setIsDirty(false);
+
+          // Carregar relatório existente para esta OS
+          try {
+            const apiUrl = getApiUrl();
+            const relatorioRes = await fetch(`${apiUrl}/api/relatorio-cilindro/${osId}`);
+            if (relatorioRes.ok) {
+              const relatorioData = await relatorioRes.json();
+              console.log('📥 Relatório carregado:', relatorioData);
+              
+              // Carregar vedações
+              if (relatorioData.vedacoes && Array.isArray(relatorioData.vedacoes)) {
+                // O banco já tem os dados estruturados corretamente
+                const vedacoesTransformadas = relatorioData.vedacoes.map((ved: any) => ({
+                  vedacaoId: ved.vedacao_id || "",
+                  medidas: ved.medidas || '',
+                  quantidade: ved.quantidade || 1,
+                  troca: ved.troca === 1 || ved.troca === true,
+                  inclusao: ved.inclusao === 1 || ved.inclusao === true,
+                  usoId: ved.uso_id || ""
+                }));
+                
+                setVedacionesData(vedacoesTransformadas);
+                console.log('📥 Vedações carregadas:', vedacoesTransformadas);
+              }
+              
+              // Carregar observações de vedações
+              if (relatorioData.observacoes_vedacoes) {
+                setObservacoesVedacoes(relatorioData.observacoes_vedacoes);
+              }
+              
+              // Carregar detalhes de haste/camisa/portico
+              if (relatorioData.haste_detalhe) {
+                setHasteDetalhe(relatorioData.haste_detalhe);
+              }
+              if (relatorioData.haste_troca !== undefined) {
+                setHasteTroca(relatorioData.haste_troca);
+              }
+              
+              if (relatorioData.camisa_detalhe) {
+                setCamisaDetalhe(relatorioData.camisa_detalhe);
+              }
+              if (relatorioData.camisa_troca !== undefined) {
+                setCamisaTroca(relatorioData.camisa_troca);
+              }
+              
+              if (relatorioData.portico_detalhe) {
+                setPorticoDetalhe(relatorioData.portico_detalhe);
+              }
+              if (relatorioData.portico_troca !== undefined) {
+                setPorticoTroca(relatorioData.portico_troca);
+              }
+            } else if (relatorioRes.status === 404) {
+              console.log('📄 Nenhum relatório existente para esta OS');
+            }
+          } catch (relatorioError) {
+            console.error('Erro ao carregar relatório:', relatorioError);
+          }
         } else {
           console.warn('Nenhum dado de OS encontrado');
         }
@@ -298,7 +388,7 @@ export default function RelatorioCilindro() {
     // Não regenerar durante carregamento inicial
     if (isLoadingRelatorio) return;
     
-    const novos: Array<{ id: string; secao: string; medidas: string; material: string }> = [];
+    const novos: Array<{ id: string; secao: string; medidas: string; material: string; nome?: string; quantidade?: number; isManual?: boolean; persisted?: boolean }> = [];
     
     // Verificar apenas a ÚLTIMA LINHA de cada tabela (que começa com "TROCA")
     const tabelas = [
@@ -317,73 +407,196 @@ export default function RelatorioCilindro() {
     tabelas.forEach((tabela) => {
       if (tabela.dados.length === 0) return;
       
-      // Pegar APENAS a última linha (que deve ser a TROCA)
+      // Regra especial: CAMISA pode gerar dois itens (Camisa e Pórtico de Óleo)
+      if (tabela.nome === 'Camisa') {
+        const len = tabela.dados.length;
+        const idxTrocaCamisa = len - 2; // 'TROCA DA CAMISA'
+        const idxTrocaPortico = len - 1; // 'TROCA DO PÓRTICO DE ÓLEO'
+
+        // Agregar dimensões/observações das linhas anteriores às duas últimas
+        const medidasAgregadas: string[] = [];
+        const materiaisAgregados: string[] = [];
+        tabela.dados.forEach((linha, idx) => {
+          if (idx < len - 2) {
+            const medida = linha[tabela.medidasKey as keyof typeof linha];
+            if (medida && String(medida).trim()) medidasAgregadas.push(String(medida).trim());
+            if (linha.observacao && String(linha.observacao).trim()) materiaisAgregados.push(String(linha.observacao).trim());
+          }
+        });
+
+        // 1) Troca da Camisa
+        const linhaCamisa = tabela.dados[idxTrocaCamisa];
+        if (linhaCamisa && linhaCamisa.sim === true) {
+          const idCamisa = 'material_camisa';
+          const existing = materiaisPraCompra.find(m => m.id === idCamisa) as typeof materiaisPraCompra[0] | undefined;
+          const medidasFromExisting = existing?.medidas && existing.medidas.trim() ? existing.medidas : medidasAgregadas.join(', ');
+          const materialFromExisting = existing?.material && existing.material.trim() ? existing.material : materiaisAgregados.join(', ');
+          novos.push({
+            id: idCamisa,
+            secao: 'Troca da Camisa',
+            medidas: medidasFromExisting || '',
+            material: materialFromExisting || '',
+            nome: (existing?.nome || '') as string,
+            quantidade: (existing?.quantidade || 1) as number,
+            isManual: (existing?.isManual || false) as boolean,
+            persisted: (existing?.persisted || false) as boolean,
+          });
+        }
+
+        // 2) Troca do Pórtico de Óleo
+        const linhaPortico = tabela.dados[idxTrocaPortico];
+        if (linhaPortico && linhaPortico.sim === true) {
+          const idPortico = 'material_portico_de_oleo';
+          const existingP = materiaisPraCompra.find(m => m.id === idPortico) as typeof materiaisPraCompra[0] | undefined;
+          const medidasFromExisting = existingP?.medidas && existingP.medidas.trim() ? existingP.medidas : medidasAgregadas.join(', ');
+          const materialFromExisting = existingP?.material && existingP.material.trim() ? existingP.material : materiaisAgregados.join(', ');
+          novos.push({
+            id: idPortico,
+            secao: 'Troca do Pórtico de Óleo',
+            medidas: medidasFromExisting || '',
+            material: materialFromExisting || '',
+            nome: (existingP?.nome || '') as string,
+            quantidade: (existingP?.quantidade || 1) as number,
+            isManual: (existingP?.isManual || false) as boolean,
+            persisted: (existingP?.persisted || false) as boolean,
+          });
+        }
+        return; // Não seguir a regra padrão para Camisa
+      }
+
+      // Padrão: Pegar APENAS a última linha (TROCA)
       const ultimaLinha = tabela.dados[tabela.dados.length - 1];
-      
-      // Só adiciona se a última linha tiver SIM marcado
       if (ultimaLinha.sim === true) {
-        // Normalizar nome removendo acentos para consistência com buildMaterialId
         const nomeNormalizado = tabela.nome
           .toLowerCase()
           .normalize('NFD')
           .replace(/[\u0300-\u036f]/g, '')
           .replace(/\s+/g, '_');
         const id = `material_${nomeNormalizado}`;
-        
-        // Agregrar medidas e materiais de todas as linhas dessa tabela (que não sejam a última)
+
         const medidasAgregadas: string[] = [];
         const materiaisAgregados: string[] = [];
-        
         tabela.dados.forEach((linha, idx) => {
-          // Pegar info das linhas anteriores à última
           if (idx < tabela.dados.length - 1) {
             const medida = linha[tabela.medidasKey as keyof typeof linha];
-            if (medida && String(medida).trim()) {
-              medidasAgregadas.push(String(medida).trim());
-            }
-            if (linha.observacao && String(linha.observacao).trim()) {
-              materiaisAgregados.push(String(linha.observacao).trim());
-            }
+            if (medida && String(medida).trim()) medidasAgregadas.push(String(medida).trim());
+            if (linha.observacao && String(linha.observacao).trim()) materiaisAgregados.push(String(linha.observacao).trim());
           }
         });
-        
-        // PRESERVAR valores já salvos/editados pelo usuário
-        const existing = materiaisPraCompra.find(m => m.id === id);
-        
-        // Se já existe COM valores preenchidos, manter intacto
-        if (existing && existing.medidas && existing.material) {
-          novos.push(existing);
-        } else {
-          // Senão, usar valores agregados ou manter o que já estava
-          novos.push({
-            id,
-            secao: `Troca de ${tabela.nome}`,
-            medidas: existing?.medidas || medidasAgregadas.join(', ') || '',
-            material: existing?.material || materiaisAgregados.join(', ') || '',
-          });
-        }
+
+        const existing = materiaisPraCompra.find(m => m.id === id) as typeof materiaisPraCompra[0] | undefined;
+        const medidasFromExisting = existing?.medidas && existing.medidas.trim() ? existing.medidas : medidasAgregadas.join(', ');
+        const materialFromExisting = existing?.material && existing.material.trim() ? existing.material : materiaisAgregados.join(', ');
+
+        novos.push({
+          id,
+          secao: `Troca de ${tabela.nome}`,
+          medidas: medidasFromExisting || '',
+          material: materialFromExisting || '',
+          nome: (existing?.nome || '') as string,
+          quantidade: (existing?.quantidade || 1) as number,
+          isManual: (existing?.isManual || false) as boolean,
+          persisted: (existing?.persisted || false) as boolean,
+        });
       }
     });
     
-    // Adicionar materiais manuais que não são automáticos
+    // Adicionar materiais manuais ou carregados do banco (não sobrescrever)
+    // Apenas materiais manuais entram aqui; persistidos já foram tratados no loop principal
     materiaisPraCompra.forEach((mat) => {
-      if (mat.id.startsWith('material_manual_') || mat.id.startsWith('loaded_')) {
+      if (mat.id.startsWith('material_manual_') || mat.persisted) {
         novos.push(mat);
       }
     });
+
+    // Garantir deduplicação por ID (último valor prevalece)
+    const dedup = new Map<string, { id: string; secao: string; medidas: string; material: string; persisted?: boolean }>();
+    novos.forEach((m) => dedup.set(m.id, m));
+    const finais = Array.from(dedup.values());
     
     // Só atualizar se a lista mudou de tamanho ou IDs diferentes
     const currentIds = materiaisPraCompra.map(m => m.id).sort().join(',');
-    const newIds = novos.map(m => m.id).sort().join(',');
+    const newIds = finais.map(m => m.id).sort().join(',');
     
     if (currentIds !== newIds) {
-      setMateriaisPraCompra(novos);
+      setMateriaisPraCompra(finais);
     }
   }, [hasteServicosData, emboloServicosData, buchaGuiaServicosData, amortecimentoServicosData, tiranteServicosData, munhaoServicosData, mancalServicosData, camisaServicosData, cabeçoteDianteiroServicosData, cabeçoteTraseirosServicosData]);
 
   const handleAdicionarMaterialManual = () => {
     const novoId = `material_manual_${Date.now()}`;
-    setMateriaisPraCompra([...materiaisPraCompra, { id: novoId, secao: '', medidas: '', material: '' }]);
+    setMateriaisPraCompra([...materiaisPraCompra, { id: novoId, secao: '', medidas: '', material: '', nome: '', quantidade: 1, isManual: true }]);
+  };
+
+  const handleRemoverMaterialManual = (idMaterial: string) => {
+    setMateriaisPraCompra(materiaisPraCompra.filter(m => m.id !== idMaterial));
+  };
+
+  const salvarRelatorio = async () => {
+    if (!osIdState) {
+      alert('⚠️ Nenhuma OS selecionada para salvar relatório');
+      return false;
+    }
+
+    try {
+      console.log('💾 Salvando relatório da OS:', osIdState);
+      console.log('📋 Vedações antes de filtrar:', vedacionesData);
+      
+      // Filtrar vedações que têm vedacaoId preenchido
+      const vedacoesValidas = vedacionesData.filter((ved: any) => ved.vedacaoId);
+      
+      console.log('✅ Vedações válidas para salvar:', vedacoesValidas);
+      console.log('📝 Cada vedação:', vedacoesValidas.map((v: any) => ({
+        vedacaoId: v.vedacaoId,
+        medidas: v.medidas,
+        quantidade: v.quantidade,
+        troca: v.troca,
+        inclusao: v.inclusao,
+        usoId: v.usoId
+      })));
+      
+      const payload = {
+        osId: osIdState,
+        dados: {
+          haste_detalhe: hasteDetalhe,
+          haste_medida: hasteMedida,
+          haste_troca: hasteTroca,
+          camisa_detalhe: camisaDetalhe,
+          camisa_medida: camisaMedida,
+          camisa_troca: camisaTroca,
+          portico_detalhe: porticoDetalhe,
+          portico_medida: porticoMedida,
+          portico_troca: porticoTroca,
+          observacoes_vedacoes: observacoesVedacoes
+        },
+        vedacoes: vedacoesValidas
+      };
+
+      console.log('📤 Enviando payload completo:', JSON.stringify(payload, null, 2));
+
+      const apiUrl = getApiUrl();
+      const res = await fetch(`${apiUrl}/api/relatorio-cilindro`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        console.log('✅ Relatório salvo:', data);
+        alert(`✅ Relatório salvo com sucesso!\n${vedacoesValidas.length} vedação(ões) registrada(s).`);
+        return true;
+      } else {
+        const errorMsg = await res.text();
+        console.error('❌ Erro ao salvar relatório:', errorMsg);
+        alert(`❌ Erro ao salvar: ${errorMsg}`);
+        return false;
+      }
+    } catch (error) {
+      console.error('❌ Erro ao salvar relatório:', error);
+      alert(`❌ Erro ao salvar relatório: ${error instanceof Error ? error.message : 'Desconhecido'}`);
+      return false;
+    }
   };
 
   const handleSalvar = async () => {
@@ -460,9 +673,13 @@ export default function RelatorioCilindro() {
     }
 
     // Validar materiais para compra
-    const materiaisComErro = materiaisPraCompra.filter(m => !m.medidas.trim() || !m.material.trim());
+    const materiaisComErro = materiaisPraCompra.filter(m => {
+      const temErroBase = !m.medidas.trim() || !m.material.trim();
+      const temErroManual = m.isManual && (!m.nome || !m.nome.trim());
+      return temErroBase || temErroManual;
+    });
     if (materiaisComErro.length > 0) {
-      alert('Por favor, preencha MEDIDAS e MATERIAL para todos os itens na seção "Material para Compra"');
+      alert('Por favor, preencha MEDIDAS, MATERIAL e NOME (para itens manuais) para todos os itens na seção "Material para Compra"');
       return;
     }
 
@@ -488,6 +705,16 @@ export default function RelatorioCilindro() {
         osId: osIdParaSalvar,
         osNumero,
         empresaId,
+        tecnico,
+        data,
+        nfConserto,
+        equipamento,
+        maquina,
+        osAntiga,
+        liberadoParaDesenho,
+        oHaste,
+        oCamisa,
+        oCurso,
         relatorioId: relatorioId || undefined,
         vedacoes: vedacionesData,
         itensServicos: itensServicos,
@@ -586,34 +813,52 @@ export default function RelatorioCilindro() {
         materiaisPraCompra,
       };
 
-      // 1️⃣ Salvar em background em C:\Users\ENGENHARIA\Documents\SISTEMA
-      fetch('/api/relatorios/exportar-background', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dados }),
-      }).catch(e => console.warn('⚠️ Aviso ao salvar em background:', e));
-
-      // 2️⃣ Chamar backend DIRETO (sem passar por Next.js)
-      console.log('📥 Chamando backend direto para gerar PDF...');
-      const exportRes = await fetch('http://localhost:5000/api/relatorios/exportar', {
+      // Chamar rota de download que retorna o PDF diretamente para o navegador
+      console.log('📥 Gerando PDF para download...');
+      const exportRes = await fetch(`${getApiUrl()}/api/relatorios/exportar-download`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dados }),
       });
 
       if (exportRes.ok) {
-        const result = await exportRes.json();
-        console.log('✅ PDF salvo em SISTEMA:', result.sistemaPath);
-        alert(`✅ PDF exportado com sucesso!`);
+        // Receber o PDF como blob
+        const blob = await exportRes.blob();
+        
+        // Criar URL temporária para o blob
+        const url = window.URL.createObjectURL(blob);
+        
+        // Criar elemento <a> temporário para download
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Relatorio_OS-${osNumero}_${new Date().toISOString().slice(0, 10)}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        
+        // Limpar
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        
+        console.log('✅ PDF baixado com sucesso!');
+        alert(`✅ PDF exportado e baixado com sucesso!`);
+        
         // Redirecionar para home
         window.location.href = '/';
       } else {
-        const err = await exportRes.json();
-        alert('Erro ao exportar PDF: ' + (err.error || 'Desconhecido'));
+        // Tentar ler a mensagem de erro
+        let errorMessage = 'Erro desconhecido';
+        try {
+          const err = await exportRes.json();
+          errorMessage = err.error || JSON.stringify(err);
+        } catch {
+          errorMessage = `Erro ${exportRes.status}: ${exportRes.statusText}`;
+        }
+        console.error('❌ Erro do servidor:', errorMessage);
+        alert('Erro ao exportar PDF: ' + errorMessage);
       }
     } catch (e) {
-      console.error('Erro ao exportar PDF:', e);
-      alert('Erro ao exportar PDF');
+      console.error('❌ Erro ao exportar PDF:', e);
+      alert('Erro ao exportar PDF: ' + (e instanceof Error ? e.message : String(e)));
     } finally {
       setSending(false);
     }
@@ -678,7 +923,7 @@ export default function RelatorioCilindro() {
       };
 
       console.log('📧 Chamando backend para enviar email...');
-      const emailRes = await fetch('http://localhost:5000/api/relatorios/enviar-email', {
+      const emailRes = await fetch(`${getApiUrl()}/api/relatorios/enviar-email`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dados }),
@@ -842,6 +1087,7 @@ export default function RelatorioCilindro() {
             vedacaoOpcoes={vedacaoOpcoes}
             usoOpcoes={usoOpcoes}
             onDataChange={setVedacionesData}
+            initialData={vedacionesData}
           />
           <div style={{ marginTop: 12 }}>
             <div style={{ color: yellow, fontWeight: 900, marginBottom: 6 }}>Observações das vedações</div>
@@ -861,6 +1107,30 @@ export default function RelatorioCilindro() {
                 boxSizing: 'border-box'
               }}
             />
+            <button
+              onClick={salvarRelatorio}
+              style={{
+                marginTop: 12,
+                width: '100%',
+                padding: '12px 16px',
+                background: yellow,
+                color: '#000',
+                border: 'none',
+                borderRadius: 8,
+                fontWeight: 900,
+                fontSize: 14,
+                cursor: 'pointer',
+                transition: 'all 0.2s'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.opacity = '0.8';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.opacity = '1';
+              }}
+            >
+              💾 Salvar Relatório
+            </button>
           </div>
         </section>
 
@@ -1164,17 +1434,56 @@ export default function RelatorioCilindro() {
             </div>
           ) : (
             <div>
+              {/* LEGENDA/HEADER */}
+              <div style={{ 
+                display: 'grid', 
+                gridTemplateColumns: '2fr 1fr 1fr 1fr 0.8fr auto', 
+                gap: 12, 
+                alignItems: 'center', 
+                padding: '12px 0', 
+                borderBottom: `2px solid ${yellow}`,
+                marginBottom: 12
+              }}>
+                <div style={{ color: yellow, fontWeight: 900, fontSize: 12 }}>PRODUTO / NOME</div>
+                <div style={{ color: yellow, fontWeight: 900, fontSize: 12 }}>MEDIDAS</div>
+                <div style={{ color: yellow, fontWeight: 900, fontSize: 12 }}>MATERIAL</div>
+                <div style={{ color: yellow, fontWeight: 900, fontSize: 12 }}>QTD</div>
+                <div style={{ color: yellow, fontWeight: 900, fontSize: 12 }}></div>
+                <div style={{ color: yellow, fontWeight: 900, fontSize: 12 }}></div>
+              </div>
+
               {materiaisPraCompra.map((mat, idx) => (
-                <div key={mat.id} style={{ 
+                <div key={mat.id || `material-${idx}`} style={{ 
                   display: 'grid', 
-                  gridTemplateColumns: '2fr 1fr 1fr', 
+                  gridTemplateColumns: '2fr 1fr 1fr 1fr 0.8fr auto', 
                   gap: 12, 
                   alignItems: 'center', 
                   padding: '12px 0', 
                   borderBottom: `1px solid ${yellow}`,
                   marginBottom: 8
                 }}>
-                  <div style={{ color: '#fff', fontWeight: 900 }}>{mat.secao}</div>
+                  {mat.isManual ? (
+                    <input
+                      type="text"
+                      placeholder="Nome do material"
+                      value={mat.nome || ''}
+                      onChange={(e) => {
+                        const novos = [...materiaisPraCompra];
+                        novos[idx].nome = e.target.value;
+                        setMateriaisPraCompra(novos);
+                      }}
+                      style={{ 
+                        background: '#111', 
+                        border: `1px solid ${yellow}`, 
+                        color: '#fff', 
+                        borderRadius: 4, 
+                        padding: '8px 10px',
+                        boxSizing: 'border-box'
+                      }}
+                    />
+                  ) : (
+                    <div style={{ color: '#fff', fontWeight: 900 }}>{mat.secao}</div>
+                  )}
                   <input
                     type="text"
                     placeholder="Medidas"
@@ -1214,6 +1523,48 @@ export default function RelatorioCilindro() {
                       <option key={mat.id} value={mat.nome}>{mat.nome}</option>
                     ))}
                   </select>
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="Qtd"
+                    value={mat.quantidade || 1}
+                    onChange={(e) => {
+                      const novos = [...materiaisPraCompra];
+                      novos[idx].quantidade = Math.max(1, Number(e.target.value) || 1);
+                      setMateriaisPraCompra(novos);
+                    }}
+                    style={{ 
+                      background: '#111', 
+                      border: `1px solid ${yellow}`, 
+                      color: '#fff', 
+                      borderRadius: 4, 
+                      padding: '8px 10px',
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                  {mat.isManual && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoverMaterialManual(mat.id)}
+                      style={{
+                        background: '#ef4444',
+                        color: '#fff',
+                        border: 'none',
+                        borderRadius: 4,
+                        padding: '8px 6px',
+                        fontWeight: 900,
+                        cursor: 'pointer',
+                        fontSize: 14,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        height: '40px'
+                      }}
+                      title="Remover este material"
+                    >
+                      ✕
+                    </button>
+                  )}
                 </div>
               ))}
               
@@ -1586,54 +1937,101 @@ function VedicTable({
   yellow, 
   vedacaoOpcoes, 
   usoOpcoes,
-  onDataChange
+  onDataChange,
+  initialData = []
 }: { 
   yellow: string; 
   vedacaoOpcoes: Opcao[]; 
   usoOpcoes: Opcao[];
   onDataChange?: (data: any[]) => void;
+  initialData?: any[];
 }){
-  const [linhas, setLinhas] = useState<Array<{ vedacaoId: number | ""; medidas: string; quantidade: number; troca: boolean; inclusao: boolean; usoId: number | "" }>>([
-    { vedacaoId: "", medidas: "", quantidade: 1, troca: false, inclusao: false, usoId: "" }
-  ]);
+  const [linhas, setLinhas] = useState<Array<{ vedacaoId: number | ""; medidas: string; quantidade: number; troca: boolean; inclusao: boolean; usoId: number | "" }>>(() => {
+    if (initialData && initialData.length > 0) {
+      const sanitized = initialData.map((item: any) => ({
+        vedacaoId: item.vedacaoId || item.vedacao_id || "",
+        medidas: item.medidas || "",
+        quantidade: typeof item.quantidade === 'number' ? item.quantidade : 1,
+        troca: item.troca === 1 || item.troca === true || false,
+        inclusao: item.inclusao === 1 || item.inclusao === true || false,
+        usoId: item.usoId || item.uso_id || ""
+      }));
+      console.log('🆕 VedicTable inicializado com dados:', sanitized);
+      return sanitized;
+    }
+    return [{ vedacaoId: "", medidas: "", quantidade: 1, troca: false, inclusao: false, usoId: "" }];
+  });
 
-  // Notificar componente pai sempre que linhas mudam
+  // Sincronizar mudanças com pai
   useEffect(() => {
+    console.log('🔄 VedicTable mudou linhas:', linhas);
     if (onDataChange) {
       onDataChange(linhas);
     }
   }, [linhas, onDataChange]);
 
-  const addLinha = () => setLinhas((arr) => ([ ...arr, { vedacaoId: "", medidas: "", quantidade: 1, troca: false, inclusao: false, usoId: "" } ]));
+  // Atualizar quando initialData muda (carregamento do relatório)
+  useEffect(() => {
+    if (initialData && initialData.length > 0) {
+      const sanitized = initialData.map((item: any) => ({
+        vedacaoId: item.vedacaoId || item.vedacao_id || "",
+        medidas: item.medidas || "",
+        quantidade: typeof item.quantidade === 'number' ? item.quantidade : 1,
+        troca: item.troca === 1 || item.troca === true || false,
+        inclusao: item.inclusao === 1 || item.inclusao === true || false,
+        usoId: item.usoId || item.uso_id || ""
+      }));
+      console.log('📥 VedicTable carregou initialData:', sanitized);
+      setLinhas(sanitized);
+    }
+  }, [JSON.stringify(initialData)]);
+
+  const addLinha = () => {
+    const novaLinha: { vedacaoId: number | ""; medidas: string; quantidade: number; troca: boolean; inclusao: boolean; usoId: number | "" } = { vedacaoId: "", medidas: "", quantidade: 1, troca: false, inclusao: false, usoId: "" };
+    console.log('➕ Adicionando nova linha');
+    setLinhas((arr) => [...arr, novaLinha]);
+  };
+
   const update = (idx: number, patch: Partial<{ vedacaoId: number | ""; medidas: string; quantidade: number; troca: boolean; inclusao: boolean; usoId: number | "" }>) => {
-    setLinhas((arr) => arr.map((l, i) => i === idx ? { ...l, ...patch } : l));
+    setLinhas((arr) => {
+      const updated = arr.map((l, i) => i === idx ? { ...l, ...patch } : l);
+      console.log(`✏️ Atualizando linha ${idx}:`, patch, '-> resultado:', updated[idx]);
+      return updated;
+    });
+  };
+
+  const removeLinha = (idx: number) => {
+    console.log(`🗑️ Removendo linha ${idx}`);
+    setLinhas((arr) => arr.filter((_, i) => i !== idx));
   };
 
   return (
     <div>
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1.5fr 0.8fr 1fr 1fr 1.5fr', gap: 8, paddingBottom: 8, borderBottom: `2px solid ${yellow}` }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1.5fr 0.8fr 1fr 1fr 1.5fr 0.6fr', gap: 8, paddingBottom: 8, borderBottom: `2px solid ${yellow}` }}>
         <div style={{ fontWeight: 900, color: yellow }}>VEDAÇÃO</div>
         <div style={{ fontWeight: 900, color: yellow }}>Medidas</div>
-        <div style={{ fontWeight: 900, color: yellow }}>Quantidade</div>
+        <div style={{ fontWeight: 900, color: yellow }}>Qtd</div>
         <div style={{ fontWeight: 900, color: yellow }}>Troca</div>
         <div style={{ fontWeight: 900, color: yellow }}>Inclusão</div>
         <div style={{ fontWeight: 900, color: yellow }}>Uso</div>
+        <div style={{ fontWeight: 900, color: yellow }}></div>
       </div>
       <div>
         {linhas.map((l, idx) => (
-            <div key={idx} style={{ display: 'grid', gridTemplateColumns: '2fr 1.5fr 0.8fr 1fr 1fr 1.5fr', gap: 8, alignItems: 'center', padding: '8px 0', borderBottom: `2px solid ${yellow}` }}>
+            <div key={idx} style={{ display: 'grid', gridTemplateColumns: '2fr 1.5fr 0.8fr 1fr 1fr 1.5fr 0.6fr', gap: 8, alignItems: 'center', padding: '8px 0', borderBottom: `2px solid ${yellow}` }}>
               <select
-                value={l.vedacaoId}
+                value={l.vedacaoId || ""}
                 onChange={(e) => update(idx, { vedacaoId: e.target.value ? Number(e.target.value) : "" })}
                 style={{ background:'#111', border:`1px solid ${yellow}`, color:'#fff', borderRadius:6, padding:'8px 10px' }}
               >
-                <option value="">Selecione</option>
+                <option value="">Selecione vedação</option>
                 {vedacaoOpcoes.map(v => <option key={v.id} value={v.id}>{v.nome}</option>)}
               </select>
               <input
+                type="text"
                 value={l.medidas}
                 onChange={(e) => update(idx, { medidas: e.target.value })}
-                placeholder="ex: 25 x 40 x 7"
+                placeholder="ex: 25x40x7"
                 style={{ background:'#111', border:`1px solid ${yellow}`, color:'#fff', borderRadius:6, padding:'8px 10px' }}
               />
               <input
@@ -1641,34 +2039,68 @@ function VedicTable({
                 min={1}
                 step={1}
                 value={l.quantidade}
-                onChange={(e) => {
-                  const v = Math.max(1, Number(e.target.value) || 1);
-                  update(idx, { quantidade: v });
-                }}
+                onChange={(e) => update(idx, { quantidade: Math.max(1, Number(e.target.value) || 1) })}
                 style={{ background:'#111', border:`1px solid ${yellow}`, color:'#fff', borderRadius:6, padding:'8px 10px' }}
               />
-              <label style={{ display:'flex', alignItems:'center', gap:6, color:'#fff', fontWeight:800 }}>
-                <input type="checkbox" checked={l.troca} onChange={(e) => update(idx, { troca: e.target.checked })} style={{ width:18, height:18, accentColor: yellow, cursor: 'pointer' }} />
+              <label style={{ display:'flex', alignItems:'center', gap:6, color:'#fff', fontWeight:800, cursor:'pointer' }}>
+                <input 
+                  type="checkbox" 
+                  checked={l.troca} 
+                  onChange={(e) => {
+                    console.log(`✅ Atualizando troca para ${e.target.checked}`);
+                    update(idx, { troca: e.target.checked });
+                  }}
+                  style={{ width:18, height:18, accentColor: yellow, cursor: 'pointer' }} 
+                />
                 Sim
               </label>
-              <label style={{ display:'flex', alignItems:'center', gap:6, color:'#fff', fontWeight:800 }}>
-                <input type="checkbox" checked={l.inclusao} onChange={(e) => update(idx, { inclusao: e.target.checked })} style={{ width:18, height:18, accentColor: yellow, cursor: 'pointer' }} />
+              <label style={{ display:'flex', alignItems:'center', gap:6, color:'#fff', fontWeight:800, cursor:'pointer' }}>
+                <input 
+                  type="checkbox" 
+                  checked={l.inclusao} 
+                  onChange={(e) => {
+                    console.log(`✅ Atualizando inclusão para ${e.target.checked}`);
+                    update(idx, { inclusao: e.target.checked });
+                  }}
+                  style={{ width:18, height:18, accentColor: yellow, cursor: 'pointer' }} 
+                />
                 Sim
               </label>
               <select
-                value={l.usoId}
+                value={l.usoId || ""}
                 onChange={(e) => update(idx, { usoId: e.target.value ? Number(e.target.value) : "" })}
                 style={{ background:'#111', border:`1px solid ${yellow}`, color:'#fff', borderRadius:6, padding:'8px 10px' }}
               >
-                <option value="">Selecione</option>
+                <option value="">Selecione uso</option>
                 {usoOpcoes.map(u => <option key={u.id} value={u.id}>{u.nome}</option>)}
               </select>
+              <button
+                type="button"
+                onClick={() => removeLinha(idx)}
+                style={{ 
+                  background: '#ef4444', 
+                  color: '#fff', 
+                  border: 'none', 
+                  borderRadius: 6, 
+                  padding: '8px 6px', 
+                  fontWeight: 900,
+                  cursor: 'pointer',
+                  fontSize: 14,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  height: '40px'
+                }}
+                title="Remover esta vedação"
+              >
+                ✕
+              </button>
             </div>
         ))}
       </div>
       <div style={{ display:'flex', justifyContent:'flex-end', gap: 8, paddingTop: 10 }}>
         <button type="button" onClick={addLinha} style={{ background: yellow, color: '#000', border: `2px solid #000`, borderRadius: 8, padding: '10px 14px', fontWeight: 900 }}>
-          Adicionar vedação
+          ➕ Adicionar vedação
         </button>
       </div>
     </div>
@@ -1689,7 +2121,7 @@ function HasteServicosTable({
     'BANHO DE CROMO',
     'EMBUCHAMENTO NA PONTA DA HASTE',
     'POLIMENTO SUPERFICIAL',
-    'REPASSE DAS ROSCAS',
+    'REPASSE DE ROSCA',
     'TROCA DA HASTE',
   ];
 

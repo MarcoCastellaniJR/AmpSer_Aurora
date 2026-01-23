@@ -10,10 +10,26 @@ export default function Header() {
   const searchParams = useSearchParams();
   const [relatoriosLista, setRelatoriosLista] = useState<Array<any>>([]);
   const [carregandoRelatorios, setCarregandoRelatorios] = useState(false);
+  const [usuarioLogado, setUsuarioLogado] = useState<string>("");
+  const [isAdminUser, setIsAdminUser] = useState(false);
+  const [showRelatorioMenu, setShowRelatorioMenu] = useState(false);
+
+  // Flag para ocultar header nas telas de metas (visualização)
+  const hideHeader = pathname?.startsWith('/META');
 
   const isActive = (path: string) => pathname === path || pathname.startsWith(path);
-  const isRelatoriosPage = pathname?.startsWith("/RELATORIOS");
+  const isRelatoriosPage = pathname?.startsWith("/RELATORIOS") || pathname?.startsWith("/RelatorioIMG");
   const currentRelatorioId = isRelatoriosPage ? (searchParams?.get("id") || "") : "";
+
+  useEffect(() => {
+    // Obter nome do usuário logado do localStorage
+    if (typeof window !== 'undefined') {
+      const nome = localStorage.getItem('chatNome') || '';
+      setUsuarioLogado(nome);
+      // Verificar se é usuário admin (Matheus ou Castellani)
+      setIsAdminUser(nome.toLowerCase() === 'matheus' || nome.toLowerCase() === 'castellani');
+    }
+  }, []);
 
   useEffect(() => {
     if (!isRelatoriosPage) {
@@ -44,14 +60,24 @@ export default function Header() {
     loadRelatoriosAtivos();
   }, [isRelatoriosPage]);
 
+  const relatorioTypes = [
+    { label: "📋 Técnico", href: "/RELATORIOS", active: true },
+    { label: "📸 Entrada", href: "/RelatorioIMG", active: false },
+    { label: "📊 Geral", href: "/RelatorioGeral", active: false },
+  ];
+
   const navItems = [
     { label: "Home", href: "/" },
-    { label: "Relatório Técnico", href: "/RELATORIOS" },
     { label: "Chat", href: "/CHAT" },
     { label: "Pedidos", href: "/PEDIDOS_COMPRA" },
     { label: "ERP", href: "/ERP" },
     { label: "OS", href: "/ADD_OS" },
+    ...(isAdminUser ? [{ label: "🔧 POP", href: "/POP" }] : []),
   ];
+
+  if (hideHeader) {
+    return null;
+  }
 
   return (
     <div style={{ background: black, width: "100%", position: "sticky", top: 0, zIndex: 1000 }}>
@@ -79,7 +105,78 @@ export default function Header() {
           position: "relative",
         }}
       >
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          {/* Botão de Relatórios com Dropdown */}
+          <div style={{ position: "relative" }}>
+            <button
+              type="button"
+              onClick={() => setShowRelatorioMenu(!showRelatorioMenu)}
+              style={{
+                padding: "10px 18px",
+                background: isRelatoriosPage ? black : yellow,
+                color: isRelatoriosPage ? yellow : black,
+                border: `2px solid ${black}`,
+                borderRadius: 8,
+                fontWeight: 900,
+                cursor: "pointer",
+                fontSize: "13px",
+                transition: "all 0.3s ease",
+              }}
+            >
+              📑 Relatórios ▼
+            </button>
+
+            {/* Menu Dropdown */}
+            {showRelatorioMenu && (
+              <div
+                style={{
+                  position: "absolute",
+                  top: "100%",
+                  left: 0,
+                  background: yellow,
+                  border: `2px solid ${black}`,
+                  borderRadius: 8,
+                  marginTop: 4,
+                  boxShadow: "0 4px 12px rgba(0,0,0,0.2)",
+                  zIndex: 1001,
+                  minWidth: 180,
+                  overflow: "hidden",
+                }}
+              >
+                {relatorioTypes.map((tipo) => (
+                  <button
+                    key={tipo.href}
+                    onClick={() => {
+                      if (tipo.active) {
+                        window.location.href = tipo.href;
+                        setShowRelatorioMenu(false);
+                      }
+                    }}
+                    style={{
+                      width: "100%",
+                      padding: "10px 16px",
+                      background: tipo.active ? black : "#e8b820",
+                      color: tipo.active ? yellow : black,
+                      border: "none",
+                      borderBottom: tipo.href !== relatorioTypes[relatorioTypes.length - 1].href ? `1px solid ${black}` : "none",
+                      cursor: tipo.active ? "pointer" : "not-allowed",
+                      fontSize: "12px",
+                      fontWeight: 600,
+                      textAlign: "left",
+                      opacity: tipo.active ? 1 : 0.5,
+                      transition: "all 0.2s ease",
+                    }}
+                    disabled={!tipo.active}
+                  >
+                    {tipo.label}
+                    {!tipo.active && " (em breve)"}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Outros botões de navegação */}
           {navItems.map((item) => (
             <Link key={item.href} href={item.href} style={{ textDecoration: "none" }}>
               <button

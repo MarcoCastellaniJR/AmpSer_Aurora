@@ -11,66 +11,74 @@ export const ITEM_CODES = {
     { codigo: "VEDACOES_06", servico: "ANEL GUIA (L)", ordem: 6 }
   ],
   HASTE: [
-    { codigo: "HASTE_01", servico: "RETÍFICA DA HASTE", ordem: 1 },
-    { codigo: "HASTE_02", servico: "SOLDA E USINAGEM", ordem: 2 },
-    { codigo: "HASTE_03", servico: "CROMAGEM OU BICROMAGEM DURA", ordem: 3 },
-    { codigo: "HASTE_04", servico: "BRUNIMENTO DA HASTE", ordem: 4 },
-    { codigo: "HASTE_05", servico: "USINAGEM DA ROSCA", ordem: 5 },
-    { codigo: "HASTE_06", servico: "FABRICAÇÃO", ordem: 6 },
+    { codigo: "HASTE_01", servico: "MEDIDA ENCONTRADA HASTE DIANTEIRA", ordem: 1 },
+    { codigo: "HASTE_02", servico: "MEDIDA ENCONTRADA HASTE TRASEIRA", ordem: 2 },
+    { codigo: "HASTE_03", servico: "BANHO DE CROMO", ordem: 3 },
+    { codigo: "HASTE_04", servico: "EMBUCHAMENTO NA PONTA DA HASTE", ordem: 4 },
+    { codigo: "HASTE_05", servico: "POLIMENTO SUPERFICIAL", ordem: 5 },
+    { codigo: "HASTE_06", servico: "REPASSE DE ROSCA", ordem: 6 },
     { codigo: "HASTE_07", servico: "TROCA DA HASTE", ordem: 7 }
   ],
   CAMISA: [
-    { codigo: "CAMISA_01", servico: "BRUNIMENTO DA CAMISA", ordem: 1 },
-    { codigo: "CAMISA_02", servico: "MANDRILAMENTO DA CAMISA", ordem: 2 },
-    { codigo: "CAMISA_03", servico: "CROMEÇÃO INTERNA", ordem: 3 },
-    { codigo: "CAMISA_04", servico: "FABRICAÇÃO", ordem: 4 },
-    { codigo: "CAMISA_05", servico: "TROCA DA CAMISA", ordem: 5 }
+    { codigo: "CAMISA_01", servico: "MEDIDA ENCONTRADA", ordem: 1 },
+    { codigo: "CAMISA_02", servico: "AJUSTE NO CONVITE DA CAMISA", ordem: 2 },
+    { codigo: "CAMISA_03", servico: "ADEQUAÇÃO DE CANAL PARA VEDAÇÃO", ordem: 3 },
+    { codigo: "CAMISA_04", servico: "BRUNIMENTO DA CAMISA", ordem: 4 },
+    { codigo: "CAMISA_05", servico: "REPASSE DAS ROSCAS", ordem: 5 },
+    { codigo: "CAMISA_06", servico: "SOLDAR TAMPA DA CAMISA", ordem: 6 },
+    { codigo: "CAMISA_07", servico: "SOLDAR TRINCO", ordem: 7 },
+    { codigo: "CAMISA_08", servico: "TROCA DA CAMISA", ordem: 8 },
+    { codigo: "CAMISA_09", servico: "TROCA DO PÓRTICO DE ÓLEO", ordem: 9 }
   ],
   CABECOTE_DIANTEIRO: [
-    { codigo: "CABECOTE_DIANT_01", servico: "RETIFICA DE CABEÇOTE", ordem: 1 },
-    { codigo: "CABECOTE_DIANT_02", servico: "BRUNIMENTO DO ALOJAMENTO", ordem: 2 },
-    { codigo: "CABECOTE_DIANT_03", servico: "FABRICAÇÃO", ordem: 3 },
-    { codigo: "CABECOTE_DIANT_04", servico: "TROCA DO CABEÇOTE DIANTEIRO", ordem: 4 }
+    { codigo: "CABECOTE_DIANT_01", servico: "MEDIDA ENCONTRADA", ordem: 1 },
+    { codigo: "CABECOTE_DIANT_02", servico: "FOLGA DIAMETRAL ENTRE CAMISA E CABEÇOTE", ordem: 2 },
+    { codigo: "CABECOTE_DIANT_03", servico: "ADEQUAÇÃO DE CANAL PARA VEDAÇÃO", ordem: 3 },
+    { codigo: "CABECOTE_DIANT_04", servico: "INCLUSÃO DE VEDAÇÃO PARA MELHORIA", ordem: 4 },
+    { codigo: "CABECOTE_DIANT_05", servico: "REPASSE DAS ROSCAS PÓRTICOS DE ÓLEO", ordem: 5 },
+    { codigo: "CABECOTE_DIANT_06", servico: "TROCA DO CABEÇOTE", ordem: 6 }
   ],
   CABECOTE_TRASEIRO: [
-    { codigo: "CABECOTE_TRAS_01", servico: "RETIFICA DE CABEÇOTE", ordem: 1 },
-    { codigo: "CABECOTE_TRAS_02", servico: "BRUNIMENTO DO ALOJAMENTO", ordem: 2 },
-    { codigo: "CABECOTE_TRAS_03", servico: "FABRICAÇÃO", ordem: 3 },
-    { codigo: "CABECOTE_TRAS_04", servico: "TROCA DO CABEÇOTE TRASEIRO", ordem: 4 }
+    { codigo: "CABECOTE_TRAS_01", servico: "MEDIDA ENCONTRADA", ordem: 1 },
+    { codigo: "CABECOTE_TRAS_02", servico: "ADEQUAÇÃO DE CANAL PARA VEDAÇÃO", ordem: 2 },
+    { codigo: "CABECOTE_TRAS_03", servico: "INCLUSÃO DE VEDAÇÃO PARA MELHORIA", ordem: 3 },
+    { codigo: "CABECOTE_TRAS_04", servico: "REPASSE DAS ROSCAS PÓRTICOS DE ÓLEO", ordem: 4 },
+    { codigo: "CABECOTE_TRAS_05", servico: "TROCA DO CABEÇOTE", ordem: 5 }
   ],
   EMBOLO: [
-    { codigo: "EMBOLO_01", servico: "RETÍFICA DO ÊMBOLO", ordem: 1 },
-    { codigo: "EMBOLO_02", servico: "BRUNIMENTO DO ÊMBOLO", ordem: 2 },
-    { codigo: "EMBOLO_03", servico: "FABRICAÇÃO", ordem: 3 },
-    { codigo: "EMBOLO_04", servico: "TROCA DO ÊMBOLO", ordem: 4 }
+    { codigo: "EMBOLO_01", servico: "MEDIDA ENCONTRADA", ordem: 1 },
+    { codigo: "EMBOLO_02", servico: "ADEQUAÇÃO DOS ALOJAMENTOS P/ VEDAÇÃO", ordem: 2 },
+    { codigo: "EMBOLO_03", servico: "INCLUSÃO DE VEDAÇÃO", ordem: 3 },
+    { codigo: "EMBOLO_04", servico: "TROCA DO EMBOLO", ordem: 4 }
   ],
   BUCHA_GUIA: [
-    { codigo: "BUCHA_GUIA_01", servico: "RETÍFICA DE BUCHA GUIA", ordem: 1 },
-    { codigo: "BUCHA_GUIA_02", servico: "BRUNIMENTO DE BUCHA GUIA", ordem: 2 },
-    { codigo: "BUCHA_GUIA_03", servico: "FABRICAÇÃO", ordem: 3 },
+    { codigo: "BUCHA_GUIA_01", servico: "MEDIDA ENCONTRADA", ordem: 1 },
+    { codigo: "BUCHA_GUIA_02", servico: "ADEQUAÇÃO DIAMETRAL DA BUCHA P/ CABEÇOTE DO CILINDRO", ordem: 2 },
+    { codigo: "BUCHA_GUIA_03", servico: "AJUSTE DE ALOJAMENTO", ordem: 3 },
     { codigo: "BUCHA_GUIA_04", servico: "TROCA DA BUCHA GUIA", ordem: 4 }
   ],
   AMORTECIMENTO: [
-    { codigo: "AMORTECIMENTO_01", servico: "USINAGEM", ordem: 1 },
-    { codigo: "AMORTECIMENTO_02", servico: "FABRICAÇÃO", ordem: 2 },
-    { codigo: "AMORTECIMENTO_03", servico: "TROCA DO AMORTECIMENTO", ordem: 3 }
+    { codigo: "AMORTECIMENTO_01", servico: "MEDIDA ENCONTRADA", ordem: 1 },
+    { codigo: "AMORTECIMENTO_02", servico: "MELHORIA DO SISTEMA DE AMORTECIMENTO DO CILINDRO", ordem: 2 },
+    { codigo: "AMORTECIMENTO_03", servico: "TROCA DA BUCHA DE AMORTECIMENTO", ordem: 3 }
   ],
   TIRANTE: [
-    { codigo: "TIRANTE_01", servico: "RETÍFICA DO TIRANTE", ordem: 1 },
-    { codigo: "TIRANTE_02", servico: "BRUNIMENTO DO TIRANTE", ordem: 2 },
-    { codigo: "TIRANTE_03", servico: "FABRICAÇÃO", ordem: 3 },
-    { codigo: "TIRANTE_04", servico: "TROCA DO TIRANTE", ordem: 4 }
+    { codigo: "TIRANTE_01", servico: "MEDIDA ENCONTRADA", ordem: 1 },
+    { codigo: "TIRANTE_02", servico: "REPASSE DAS ROSCAS DOS TIRANTES", ordem: 2 },
+    { codigo: "TIRANTE_03", servico: "TROCA DOS TIRANTES", ordem: 3 }
   ],
   MUNHAO: [
-    { codigo: "MUNHAO_01", servico: "RETÍFICA DO MUNHÃO", ordem: 1 },
-    { codigo: "MUNHAO_02", servico: "SOLDA E USINAGEM", ordem: 2 },
-    { codigo: "MUNHAO_03", servico: "FABRICAÇÃO", ordem: 3 },
-    { codigo: "MUNHAO_04", servico: "TROCA DO MUNHÃO", ordem: 4 }
+    { codigo: "MUNHAO_01", servico: "MEDIDA ENCONTRADA", ordem: 1 },
+    { codigo: "MUNHAO_02", servico: "SOLDAGEM", ordem: 2 },
+    { codigo: "MUNHAO_03", servico: "EMBUCHAMENTO", ordem: 3 },
+    { codigo: "MUNHAO_04", servico: "REFAZER FURO", ordem: 4 },
+    { codigo: "MUNHAO_05", servico: "REPASSE DAS ROSCAS", ordem: 5 },
+    { codigo: "MUNHAO_06", servico: "TROCA DO MUNHÃO", ordem: 6 }
   ],
   MANCAL: [
-    { codigo: "MANCAL_01", servico: "RETÍFICA DE MANCAL", ordem: 1 },
-    { codigo: "MANCAL_02", servico: "BRUNIMENTO DE MANCAL", ordem: 2 },
-    { codigo: "MANCAL_03", servico: "FABRICAÇÃO", ordem: 3 },
+    { codigo: "MANCAL_01", servico: "MEDIDA ENCONTRADA", ordem: 1 },
+    { codigo: "MANCAL_02", servico: "REFAZER FUROS", ordem: 2 },
+    { codigo: "MANCAL_03", servico: "REPASSE DAS ROSCAS", ordem: 3 },
     { codigo: "MANCAL_04", servico: "TROCA DO MANCAL", ordem: 4 }
   ]
 } as const;
@@ -146,10 +154,12 @@ export function prepareItensForSave(
   const addItemsWithCodes = (items: any[], secao: keyof typeof ITEM_CODES) => {
     const codesMap = ITEM_CODES[secao];
     items.forEach((item, index) => {
-      const matchingCode = codesMap.find(c => 
-        c.servico.toLowerCase().includes(item.servico?.toLowerCase().substring(0, 15)) ||
-        item.servico?.toLowerCase().includes(c.servico.toLowerCase().substring(0, 15))
-      );
+      const normalizedServico = (item.servico || '').trim().toLowerCase();
+      const matchingCode = normalizedServico
+        ? codesMap.find((c) => c.servico.toLowerCase() === normalizedServico)
+          || codesMap.find((c) => c.servico.toLowerCase().includes(normalizedServico))
+          || codesMap.find((c) => normalizedServico.includes(c.servico.toLowerCase().substring(0, 20)))
+        : undefined;
       
       allItems.push({ 
         secao, 

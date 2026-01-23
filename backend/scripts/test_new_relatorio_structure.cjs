@@ -68,14 +68,14 @@ async function testNewStructure() {
     console.log('\n📊 Inserindo itens de teste...');
     
     const testItems = [
-      { secao: 'HASTE', codigo: 'HASTE_01', servico: 'RETÍFICA DA HASTE', sim: 1, dimensao: '50mm', observacao: 'Pequeno risco' },
-      { secao: 'HASTE', codigo: 'HASTE_02', servico: 'SOLDA E USINAGEM', nao: 1 },
-      { secao: 'HASTE', codigo: 'HASTE_03', servico: 'CROMAGEM OU BICROMAGEM DURA', sim: 1, observacao: 'Necessário' },
+      { secao: 'HASTE', codigo: 'HASTE_01', servico: 'MEDIDA ENCONTRADA HASTE DIANTEIRA', sim: 1, dimensao: '50mm', observacao: 'Pequeno risco' },
+      { secao: 'HASTE', codigo: 'HASTE_02', servico: 'MEDIDA ENCONTRADA HASTE TRASEIRA', nao: 1 },
+      { secao: 'HASTE', codigo: 'HASTE_03', servico: 'BANHO DE CROMO', sim: 1, observacao: 'Necessário' },
       { secao: 'HASTE', codigo: 'HASTE_07', servico: 'TROCA DA HASTE', nao: 1 },
-      { secao: 'CAMISA', codigo: 'CAMISA_01', servico: 'BRUNIMENTO DA CAMISA', sim: 1, dimensao: '100mm' },
-      { secao: 'CAMISA', codigo: 'CAMISA_05', servico: 'TROCA DA CAMISA', nao: 1 },
-      { secao: 'EMBOLO', codigo: 'EMBOLO_01', servico: 'RETÍFICA DO ÊMBOLO', sim: 1, dimensao: '95mm', observacao: 'Desgaste uniforme' },
-      { secao: 'EMBOLO', codigo: 'EMBOLO_04', servico: 'TROCA DO ÊMBOLO', nao: 1 }
+      { secao: 'CAMISA', codigo: 'CAMISA_01', servico: 'MEDIDA ENCONTRADA', sim: 1, dimensao: '100mm' },
+      { secao: 'CAMISA', codigo: 'CAMISA_08', servico: 'TROCA DA CAMISA', nao: 1 },
+      { secao: 'EMBOLO', codigo: 'EMBOLO_01', servico: 'MEDIDA ENCONTRADA', sim: 1, dimensao: '95mm', observacao: 'Desgaste uniforme' },
+      { secao: 'EMBOLO', codigo: 'EMBOLO_04', servico: 'TROCA DO EMBOLO', nao: 1 }
     ];
 
     for (const item of testItems) {

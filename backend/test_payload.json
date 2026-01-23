@@ -1,0 +1,11 @@
+{
+  "numero_pop": 2,
+  "nome": "Test Lavadora",
+  "descricao": "Test description",
+  "descricao_tarefa": "Test tarefa",
+  "dados_json": {
+    "temperatura": "30°C",
+    "tipo": "limpeza"
+  },
+  "status": "pendente"
+}

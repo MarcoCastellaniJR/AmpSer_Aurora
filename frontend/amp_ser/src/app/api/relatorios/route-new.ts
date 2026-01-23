@@ -18,66 +18,74 @@ const ITEM_CODES = {
     { codigo: "VEDACOES_06", servico: "ANEL GUIA (L)", ordem: 6 }
   ],
   HASTE: [
-    { codigo: "HASTE_01", servico: "RETÍFICA DA HASTE", ordem: 1 },
-    { codigo: "HASTE_02", servico: "SOLDA E USINAGEM", ordem: 2 },
-    { codigo: "HASTE_03", servico: "CROMAGEM OU BICROMAGEM DURA", ordem: 3 },
-    { codigo: "HASTE_04", servico: "BRUNIMENTO DA HASTE", ordem: 4 },
-    { codigo: "HASTE_05", servico: "USINAGEM DA ROSCA", ordem: 5 },
-    { codigo: "HASTE_06", servico: "FABRICAÇÃO", ordem: 6 },
+    { codigo: "HASTE_01", servico: "MEDIDA ENCONTRADA HASTE DIANTEIRA", ordem: 1 },
+    { codigo: "HASTE_02", servico: "MEDIDA ENCONTRADA HASTE TRASEIRA", ordem: 2 },
+    { codigo: "HASTE_03", servico: "BANHO DE CROMO", ordem: 3 },
+    { codigo: "HASTE_04", servico: "EMBUCHAMENTO NA PONTA DA HASTE", ordem: 4 },
+    { codigo: "HASTE_05", servico: "POLIMENTO SUPERFICIAL", ordem: 5 },
+    { codigo: "HASTE_06", servico: "REPASSE DE ROSCA", ordem: 6 },
     { codigo: "HASTE_07", servico: "TROCA DA HASTE", ordem: 7 }
   ],
   CAMISA: [
-    { codigo: "CAMISA_01", servico: "BRUNIMENTO DA CAMISA", ordem: 1 },
-    { codigo: "CAMISA_02", servico: "MANDRILAMENTO DA CAMISA", ordem: 2 },
-    { codigo: "CAMISA_03", servico: "CROMEÇÃO INTERNA", ordem: 3 },
-    { codigo: "CAMISA_04", servico: "FABRICAÇÃO", ordem: 4 },
-    { codigo: "CAMISA_05", servico: "TROCA DA CAMISA", ordem: 5 }
+    { codigo: "CAMISA_01", servico: "MEDIDA ENCONTRADA", ordem: 1 },
+    { codigo: "CAMISA_02", servico: "AJUSTE NO CONVITE DA CAMISA", ordem: 2 },
+    { codigo: "CAMISA_03", servico: "ADEQUAÇÃO DE CANAL PARA VEDAÇÃO", ordem: 3 },
+    { codigo: "CAMISA_04", servico: "BRUNIMENTO DA CAMISA", ordem: 4 },
+    { codigo: "CAMISA_05", servico: "REPASSE DAS ROSCAS", ordem: 5 },
+    { codigo: "CAMISA_06", servico: "SOLDAR TAMPA DA CAMISA", ordem: 6 },
+    { codigo: "CAMISA_07", servico: "SOLDAR TRINCO", ordem: 7 },
+    { codigo: "CAMISA_08", servico: "TROCA DA CAMISA", ordem: 8 },
+    { codigo: "CAMISA_09", servico: "TROCA DO PÓRTICO DE ÓLEO", ordem: 9 }
   ],
   CABECOTE_DIANTEIRO: [
-    { codigo: "CABECOTE_DIANT_01", servico: "RETIFICA DE CABEÇOTE", ordem: 1 },
-    { codigo: "CABECOTE_DIANT_02", servico: "BRUNIMENTO DO ALOJAMENTO", ordem: 2 },
-    { codigo: "CABECOTE_DIANT_03", servico: "FABRICAÇÃO", ordem: 3 },
-    { codigo: "CABECOTE_DIANT_04", servico: "TROCA DO CABEÇOTE DIANTEIRO", ordem: 4 }
+    { codigo: "CABECOTE_DIANT_01", servico: "MEDIDA ENCONTRADA", ordem: 1 },
+    { codigo: "CABECOTE_DIANT_02", servico: "FOLGA DIAMETRAL ENTRE CAMISA E CABEÇOTE", ordem: 2 },
+    { codigo: "CABECOTE_DIANT_03", servico: "ADEQUAÇÃO DE CANAL PARA VEDAÇÃO", ordem: 3 },
+    { codigo: "CABECOTE_DIANT_04", servico: "INCLUSÃO DE VEDAÇÃO PARA MELHORIA", ordem: 4 },
+    { codigo: "CABECOTE_DIANT_05", servico: "REPASSE DAS ROSCAS PÓRTICOS DE ÓLEO", ordem: 5 },
+    { codigo: "CABECOTE_DIANT_06", servico: "TROCA DO CABEÇOTE", ordem: 6 }
   ],
   CABECOTE_TRASEIRO: [
-    { codigo: "CABECOTE_TRAS_01", servico: "RETIFICA DE CABEÇOTE", ordem: 1 },
-    { codigo: "CABECOTE_TRAS_02", servico: "BRUNIMENTO DO ALOJAMENTO", ordem: 2 },
-    { codigo: "CABECOTE_TRAS_03", servico: "FABRICAÇÃO", ordem: 3 },
-    { codigo: "CABECOTE_TRAS_04", servico: "TROCA DO CABEÇOTE TRASEIRO", ordem: 4 }
+    { codigo: "CABECOTE_TRAS_01", servico: "MEDIDA ENCONTRADA", ordem: 1 },
+    { codigo: "CABECOTE_TRAS_02", servico: "ADEQUAÇÃO DE CANAL PARA VEDAÇÃO", ordem: 2 },
+    { codigo: "CABECOTE_TRAS_03", servico: "INCLUSÃO DE VEDAÇÃO PARA MELHORIA", ordem: 3 },
+    { codigo: "CABECOTE_TRAS_04", servico: "REPASSE DAS ROSCAS PÓRTICOS DE ÓLEO", ordem: 4 },
+    { codigo: "CABECOTE_TRAS_05", servico: "TROCA DO CABEÇOTE", ordem: 5 }
   ],
   EMBOLO: [
-    { codigo: "EMBOLO_01", servico: "RETÍFICA DO ÊMBOLO", ordem: 1 },
-    { codigo: "EMBOLO_02", servico: "BRUNIMENTO DO ÊMBOLO", ordem: 2 },
-    { codigo: "EMBOLO_03", servico: "FABRICAÇÃO", ordem: 3 },
-    { codigo: "EMBOLO_04", servico: "TROCA DO ÊMBOLO", ordem: 4 }
+    { codigo: "EMBOLO_01", servico: "MEDIDA ENCONTRADA", ordem: 1 },
+    { codigo: "EMBOLO_02", servico: "ADEQUAÇÃO DOS ALOJAMENTOS P/ VEDAÇÃO", ordem: 2 },
+    { codigo: "EMBOLO_03", servico: "INCLUSÃO DE VEDAÇÃO", ordem: 3 },
+    { codigo: "EMBOLO_04", servico: "TROCA DO EMBOLO", ordem: 4 }
   ],
   BUCHA_GUIA: [
-    { codigo: "BUCHA_GUIA_01", servico: "RETÍFICA DE BUCHA GUIA", ordem: 1 },
-    { codigo: "BUCHA_GUIA_02", servico: "BRUNIMENTO DE BUCHA GUIA", ordem: 2 },
-    { codigo: "BUCHA_GUIA_03", servico: "FABRICAÇÃO", ordem: 3 },
+    { codigo: "BUCHA_GUIA_01", servico: "MEDIDA ENCONTRADA", ordem: 1 },
+    { codigo: "BUCHA_GUIA_02", servico: "ADEQUAÇÃO DIAMETRAL DA BUCHA P/ CABEÇOTE DO CILINDRO", ordem: 2 },
+    { codigo: "BUCHA_GUIA_03", servico: "AJUSTE DE ALOJAMENTO", ordem: 3 },
     { codigo: "BUCHA_GUIA_04", servico: "TROCA DA BUCHA GUIA", ordem: 4 }
   ],
   AMORTECIMENTO: [
-    { codigo: "AMORTECIMENTO_01", servico: "USINAGEM", ordem: 1 },
-    { codigo: "AMORTECIMENTO_02", servico: "FABRICAÇÃO", ordem: 2 },
-    { codigo: "AMORTECIMENTO_03", servico: "TROCA DO AMORTECIMENTO", ordem: 3 }
+    { codigo: "AMORTECIMENTO_01", servico: "MEDIDA ENCONTRADA", ordem: 1 },
+    { codigo: "AMORTECIMENTO_02", servico: "MELHORIA DO SISTEMA DE AMORTECIMENTO DO CILINDRO", ordem: 2 },
+    { codigo: "AMORTECIMENTO_03", servico: "TROCA DA BUCHA DE AMORTECIMENTO", ordem: 3 }
   ],
   TIRANTE: [
-    { codigo: "TIRANTE_01", servico: "RETÍFICA DO TIRANTE", ordem: 1 },
-    { codigo: "TIRANTE_02", servico: "BRUNIMENTO DO TIRANTE", ordem: 2 },
-    { codigo: "TIRANTE_03", servico: "FABRICAÇÃO", ordem: 3 },
-    { codigo: "TIRANTE_04", servico: "TROCA DO TIRANTE", ordem: 4 }
+    { codigo: "TIRANTE_01", servico: "MEDIDA ENCONTRADA", ordem: 1 },
+    { codigo: "TIRANTE_02", servico: "REPASSE DAS ROSCAS DOS TIRANTES", ordem: 2 },
+    { codigo: "TIRANTE_03", servico: "TROCA DOS TIRANTES", ordem: 3 }
   ],
   MUNHAO: [
-    { codigo: "MUNHAO_01", servico: "RETÍFICA DO MUNHÃO", ordem: 1 },
-    { codigo: "MUNHAO_02", servico: "SOLDA E USINAGEM", ordem: 2 },
-    { codigo: "MUNHAO_03", servico: "FABRICAÇÃO", ordem: 3 },
-    { codigo: "MUNHAO_04", servico: "TROCA DO MUNHÃO", ordem: 4 }
+    { codigo: "MUNHAO_01", servico: "MEDIDA ENCONTRADA", ordem: 1 },
+    { codigo: "MUNHAO_02", servico: "SOLDAGEM", ordem: 2 },
+    { codigo: "MUNHAO_03", servico: "EMBUCHAMENTO", ordem: 3 },
+    { codigo: "MUNHAO_04", servico: "REFAZER FURO", ordem: 4 },
+    { codigo: "MUNHAO_05", servico: "REPASSE DAS ROSCAS", ordem: 5 },
+    { codigo: "MUNHAO_06", servico: "TROCA DO MUNHÃO", ordem: 6 }
   ],
   MANCAL: [
-    { codigo: "MANCAL_01", servico: "RETÍFICA DE MANCAL", ordem: 1 },
-    { codigo: "MANCAL_02", servico: "BRUNIMENTO DE MANCAL", ordem: 2 },
-    { codigo: "MANCAL_03", servico: "FABRICAÇÃO", ordem: 3 },
+    { codigo: "MANCAL_01", servico: "MEDIDA ENCONTRADA", ordem: 1 },
+    { codigo: "MANCAL_02", servico: "REFAZER FUROS", ordem: 2 },
+    { codigo: "MANCAL_03", servico: "REPASSE DAS ROSCAS", ordem: 3 },
     { codigo: "MANCAL_04", servico: "TROCA DO MANCAL", ordem: 4 }
   ]
 };
@@ -86,13 +94,30 @@ async function getConnection() {
   return await mysql.createConnection(dbConfig);
 }
 
-async function ensureAtivoColumn(conn: mysql.Connection) {
+async function ensureColumns(conn: mysql.Connection) {
   const [cols] = await conn.query(
-    "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME='relatorios' AND COLUMN_NAME='ativo'"
+    "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME='relatorios'"
   );
-  if ((cols as any[]).length === 0) {
-    await conn.query('ALTER TABLE relatorios ADD COLUMN ativo TINYINT(1) DEFAULT 1');
-  }
+  const existing = new Set((cols as any[]).map((c: any) => c.COLUMN_NAME));
+
+  const addIfMissing = async (name: string, ddl: string) => {
+    if (!existing.has(name)) {
+      await conn.query(`ALTER TABLE relatorios ADD COLUMN ${name} ${ddl}`);
+    }
+  };
+
+  await addIfMissing('ativo', 'TINYINT(1) DEFAULT 1');
+  await addIfMissing('tecnico', 'VARCHAR(255)');
+  await addIfMissing('nf_conserto', 'VARCHAR(255)');
+  await addIfMissing('equipamento', 'VARCHAR(255)');
+  await addIfMissing('maquina', 'VARCHAR(255)');
+  await addIfMissing('os_antiga', 'VARCHAR(255)');
+  await addIfMissing('liberado_para_desenho', 'TINYINT(1) DEFAULT 0');
+  await addIfMissing('o_haste', 'VARCHAR(255)');
+  await addIfMissing('o_camisa', 'VARCHAR(255)');
+  await addIfMissing('o_curso', 'VARCHAR(255)');
+  await addIfMissing('data_relatorio', 'DATE');
+
   await conn.query('UPDATE relatorios SET ativo = 1 WHERE ativo IS NULL');
 }
 
@@ -101,7 +126,8 @@ export async function GET(request: NextRequest) {
   let connection;
   try {
     connection = await getConnection();
-    await ensureAtivoColumn(connection);
+    await ensureColumns(connection);
+    await ensureColumns(connection);
     
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
@@ -225,13 +251,23 @@ export async function POST(request: NextRequest) {
   let connection;
   try {
     connection = await getConnection();
-    await ensureAtivoColumn(connection);
+    await ensureColumns(connection);
     const body = await request.json();
     
     const {
       osId,
       osNumero,
       empresaId,
+      tecnico,
+      data: dataRelatorio,
+      nfConserto,
+      equipamento,
+      maquina,
+      osAntiga,
+      liberadoParaDesenho,
+      oHaste,
+      oCamisa,
+      oCurso,
       vedacoes,
       observacoesGerais,
       observacoesVedacoes,
@@ -258,14 +294,26 @@ export async function POST(request: NextRequest) {
     // Inserir relatório principal
     const [relatorioResult] = await connection.execute(
       `INSERT INTO relatorios (
-        os_id, empresa_id, os_numero, 
+        os_id, empresa_id, os_numero,
+        tecnico, data_relatorio, nf_conserto, equipamento, maquina, os_antiga, liberado_para_desenho,
+        o_haste, o_camisa, o_curso,
         observacoes_gerais, observacoes_vedacoes, observacoes_haste, observacoes_camisa,
         observacoes_cabeçote_dianteiro, observacoes_cabeçote_traseiro, observacoes_embolo,
         observacoes_bucha_guia, observacoes_amortecimento, observacoes_tirante,
         observacoes_munhao, observacoes_mancal, status, ativo
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'finalizado', 1)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'finalizado', 1)`,
       [
         osId, empresaId, osNumero || null,
+        tecnico || null,
+        dataRelatorio || null,
+        nfConserto || null,
+        equipamento || null,
+        maquina || null,
+        osAntiga || null,
+        liberadoParaDesenho ? 1 : 0,
+        oHaste || null,
+        oCamisa || null,
+        oCurso || null,
         observacoesGerais || null, observacoesVedacoes || null, observacoesHaste || null,
         observacoesCamisa || null, observacoesCabeçoteDianteiro || null, observacoesCabeçoteTraseiro || null,
         observacoesEmbolo || null, observacoesBuchaGuia || null, observacoesAmortecimento || null,
@@ -379,6 +427,16 @@ export async function PUT(request: NextRequest) {
     
     const {
       relatorioId,
+      tecnico,
+      data: dataRelatorio,
+      nfConserto,
+      equipamento,
+      maquina,
+      osAntiga,
+      liberadoParaDesenho,
+      oHaste,
+      oCamisa,
+      oCurso,
       observacoesGerais,
       observacoesVedacoes,
       observacoesHaste,
@@ -405,6 +463,16 @@ export async function PUT(request: NextRequest) {
     // Atualizar observações gerais do relatório
     await connection.execute(
       `UPDATE relatorios SET
+        tecnico = ?,
+        data_relatorio = ?,
+        nf_conserto = ?,
+        equipamento = ?,
+        maquina = ?,
+        os_antiga = ?,
+        liberado_para_desenho = ?,
+        o_haste = ?,
+        o_camisa = ?,
+        o_curso = ?,
         observacoes_gerais = ?,
         observacoes_vedacoes = ?,
         observacoes_haste = ?,
@@ -419,6 +487,16 @@ export async function PUT(request: NextRequest) {
         observacoes_mancal = ?
        WHERE id = ?`,
       [
+        tecnico || null,
+        dataRelatorio || null,
+        nfConserto || null,
+        equipamento || null,
+        maquina || null,
+        osAntiga || null,
+        liberadoParaDesenho ? 1 : 0,
+        oHaste || null,
+        oCamisa || null,
+        oCurso || null,
         observacoesGerais || null,
         observacoesVedacoes || null,
         observacoesHaste || null,

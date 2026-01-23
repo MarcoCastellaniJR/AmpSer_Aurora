@@ -17,9 +17,12 @@ async function main() {
       CREATE TABLE IF NOT EXISTS relatorio_materiais_compra (
         id INT AUTO_INCREMENT PRIMARY KEY,
         relatorio_id INT NOT NULL,
-        secao VARCHAR(255) NOT NULL,
+        secao VARCHAR(255) NULL,
+        nome VARCHAR(255) NULL,
         medidas TEXT,
         material TEXT,
+        quantidade INT DEFAULT 1,
+        is_manual TINYINT(1) DEFAULT 0,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (relatorio_id) REFERENCES relatorios(id) ON DELETE CASCADE,
         INDEX idx_relatorio_materiais (relatorio_id)

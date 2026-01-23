@@ -357,6 +357,35 @@ const ADD_OS = () => {
         }
     };
 
+    const handleConcluirOS = async (osId: number, codigoOs: string) => {
+        console.log('✅ handleConcluirOS chamado com osId:', osId, 'codigoOs:', codigoOs);
+        const confirmacao = confirm(`Deseja realmente CONCLUIR a OS "${codigoOs}"?\n\nTodas as peças e processos serão marcados como finalizados e a OS passará a ser inativa.`);
+        if (!confirmacao) return;
+
+        try {
+            const url = `/api/ordens-servico/${osId}/concluir`;
+            console.log('📡 Enviando PUT para:', url);
+            const res = await axios.put(url, {});
+            console.log('📥 Resposta recebida:', res.status, res.data);
+            console.log('✅ OS concluída com sucesso!');
+            console.log('   Atualizações:', res.data.atualizacoes);
+            alert(`✅ OS ${codigoOs} concluída com sucesso!\n\nAtualizações:\n- Processos: ${res.data.atualizacoes.processos}\n- Peças: ${res.data.atualizacoes.pecas}`);
+            
+            // Limpar seleção e recarregar lista
+            setSelectedOsId('');
+            setPecas([]);
+            setSelectedPecaId('');
+            setProcessos([]);
+            console.log('🔄 Recarregando lista de OS');
+            fetchOrdensDeServico();
+        } catch (error: any) {
+            console.error('❌ Erro ao concluir OS:', error);
+            console.error('📦 Resposta de erro:', error?.response?.data);
+            const mensagem = error?.response?.data?.error || error?.response?.data?.message || 'Erro ao concluir OS.';
+            alert(mensagem);
+        }
+    };
+
     const handleAddPeca = async () => {
         if (!selectedOsId) {
             alert("Por favor, selecione uma OS existente primeiro.");
@@ -1022,6 +1051,30 @@ const ADD_OS = () => {
                                             title="Apagar OS"
                                         >
                                             ×
+                                        </button>
+                                    )}
+                                    {selectedOsId && (
+                                        <button
+                                            style={{
+                                                padding: '8px 16px',
+                                                backgroundColor: '#27ae60',
+                                                color: 'white',
+                                                border: 'none',
+                                                borderRadius: '4px',
+                                                cursor: 'pointer',
+                                                fontSize: '14px',
+                                                fontWeight: '600',
+                                                transition: 'background-color 0.3s ease'
+                                            }}
+                                            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#229954'}
+                                            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#27ae60'}
+                                            onClick={() => {
+                                                const os = ordens.find(o => o.id === Number(selectedOsId));
+                                                if (os) handleConcluirOS(os.id, os.codigo_os);
+                                            }}
+                                            title="Concluir OS e marcar todas as peças e processos como finalizados"
+                                        >
+                                            ✓ Concluir
                                         </button>
                                     )}
                                 </div>
