@@ -15,10 +15,20 @@ async function ensureTables(conn: mysql.Connection) {
   await conn.execute(`
     CREATE TABLE IF NOT EXISTS relatorio_entrada (
       id INT AUTO_INCREMENT PRIMARY KEY,
-      os_id INT NOT NULL,
+      os_id INT NULL,
+      os_numero VARCHAR(60) NULL,
       data_entrada DATE NOT NULL,
       empresa_id INT NULL,
       empresa_nome VARCHAR(200) NOT NULL,
+      solicitante VARCHAR(150) NULL,
+      cnpj VARCHAR(30) NULL,
+      email_empresa VARCHAR(150) NULL,
+      endereco TEXT NULL,
+      telefone_empresa VARCHAR(30) NULL,
+      cep VARCHAR(12) NULL,
+      tecnico VARCHAR(150) NULL,
+      telefone_tecnico VARCHAR(30) NULL,
+      email_tecnico VARCHAR(150) NULL,
       cliente_telefone VARCHAR(20) NULL,
       equipamento VARCHAR(150) NULL,
       fabricante VARCHAR(100) NULL,
@@ -26,12 +36,46 @@ async function ensureTables(conn: mysql.Connection) {
       numero_serie VARCHAR(100) NULL,
       observacoes TEXT NULL,
       imagens TEXT NULL,
+      relatorio_tecnico_id INT NULL,
       ativo TINYINT(1) DEFAULT 1,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       INDEX idx_entrada_os (os_id),
-      INDEX idx_entrada_empresa (empresa_id)
+      INDEX idx_entrada_empresa (empresa_id),
+      INDEX idx_relatorio_tecnico (relatorio_tecnico_id),
+      CONSTRAINT fk_relatorio_tecnico_id FOREIGN KEY (relatorio_tecnico_id) REFERENCES relatorios(id) ON DELETE SET NULL ON UPDATE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `);
+
+  // Garantir coluna em tabelas já existentes
+  const [cols] = await conn.query(`SHOW COLUMNS FROM relatorio_entrada LIKE 'relatorio_tecnico_id'`);
+  // @ts-ignore
+  if (!cols || (Array.isArray(cols) && cols.length === 0)) {
+    await conn.execute(`ALTER TABLE relatorio_entrada ADD COLUMN relatorio_tecnico_id INT NULL`);
+    await conn.execute(`CREATE INDEX idx_relatorio_tecnico ON relatorio_entrada(relatorio_tecnico_id)`);
+    await conn.execute(`ALTER TABLE relatorio_entrada ADD CONSTRAINT fk_relatorio_tecnico_id FOREIGN KEY (relatorio_tecnico_id) REFERENCES relatorios(id) ON DELETE SET NULL ON UPDATE CASCADE`);
+  }
+
+  // Garantir que os_id permita NULL (para casos sem OS vinculada)
+  await conn.execute(`ALTER TABLE relatorio_entrada MODIFY os_id INT NULL`);
+
+  const ensureColumn = async (column: string, ddl: string) => {
+    const [cols] = await conn.query(`SHOW COLUMNS FROM relatorio_entrada LIKE ?`, [column]);
+    // @ts-ignore
+    if (!cols || (Array.isArray(cols) && cols.length === 0)) {
+      await conn.execute(ddl);
+    }
+  };
+
+  await ensureColumn('solicitante', 'ALTER TABLE relatorio_entrada ADD COLUMN solicitante VARCHAR(150) NULL');
+  await ensureColumn('cnpj', 'ALTER TABLE relatorio_entrada ADD COLUMN cnpj VARCHAR(30) NULL');
+  await ensureColumn('email_empresa', 'ALTER TABLE relatorio_entrada ADD COLUMN email_empresa VARCHAR(150) NULL');
+  await ensureColumn('endereco', 'ALTER TABLE relatorio_entrada ADD COLUMN endereco TEXT NULL');
+  await ensureColumn('telefone_empresa', 'ALTER TABLE relatorio_entrada ADD COLUMN telefone_empresa VARCHAR(30) NULL');
+  await ensureColumn('cep', 'ALTER TABLE relatorio_entrada ADD COLUMN cep VARCHAR(12) NULL');
+  await ensureColumn('tecnico', 'ALTER TABLE relatorio_entrada ADD COLUMN tecnico VARCHAR(150) NULL');
+  await ensureColumn('telefone_tecnico', 'ALTER TABLE relatorio_entrada ADD COLUMN telefone_tecnico VARCHAR(30) NULL');
+  await ensureColumn('email_tecnico', 'ALTER TABLE relatorio_entrada ADD COLUMN email_tecnico VARCHAR(150) NULL');
+  await ensureColumn('os_numero', 'ALTER TABLE relatorio_entrada ADD COLUMN os_numero VARCHAR(60) NULL');
 }
 
 export async function GET(req: Request) {
@@ -39,8 +83,13 @@ export async function GET(req: Request) {
   try {
     const url = new URL(req.url);
     const osId = url.searchParams.get('osId');
+    const osNumero = url.searchParams.get('osNumero');
     conn = await mysql.createConnection(dbConfig);
     await ensureTables(conn);
+    if (osNumero) {
+      const [rows] = await conn.execute('SELECT * FROM relatorio_entrada WHERE os_numero = ? AND ativo = 1 ORDER BY id DESC LIMIT 1', [osNumero]);
+      return NextResponse.json(rows, { status: 200 });
+    }
     if (osId) {
       const [rows] = await conn.execute('SELECT * FROM relatorio_entrada WHERE os_id = ? AND ativo = 1 ORDER BY id DESC LIMIT 1', [osId]);
       return NextResponse.json(rows, { status: 200 });
@@ -61,26 +110,62 @@ export async function POST(req: Request) {
     const body = await req.json();
     const {
       osId,
+      osNumero,
       dataEntrada,
       empresaId,
       empresaNome,
+      solicitante,
+      cnpj,
+      emailEmpresa,
+      endereco,
+      telefoneEmpresa,
+      cep,
+      tecnico,
+      telefoneTecnico,
+      emailTecnico,
       clienteTelefone,
       equipamento,
       fabricante,
       modelo,
       numeroSerie,
       observacoes,
-      imagens
+      imagens,
+      relatorioTecnicoId,
     } = body;
-    if (!osId || !dataEntrada || !empresaNome) {
+    if (!dataEntrada || !empresaNome) {
       return NextResponse.json({ message: 'Dados inválidos' }, { status: 400 });
     }
     conn = await mysql.createConnection(dbConfig);
     await ensureTables(conn);
     await conn.execute(
-      `INSERT INTO relatorio_entrada (os_id, data_entrada, empresa_id, empresa_nome, cliente_telefone, equipamento, fabricante, modelo, numero_serie, observacoes, imagens)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-      [osId, dataEntrada, empresaId || null, empresaNome, clienteTelefone || null, equipamento || null, fabricante || null, modelo || null, numeroSerie || null, observacoes || null, imagens || null]
+      `INSERT INTO relatorio_entrada (
+        os_id, os_numero, data_entrada, empresa_id, empresa_nome, solicitante, cnpj, email_empresa, endereco, telefone_empresa, cep,
+        tecnico, telefone_tecnico, email_tecnico, cliente_telefone, equipamento, fabricante, modelo, numero_serie, observacoes, imagens, relatorio_tecnico_id
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        osId,
+        osNumero || null,
+        dataEntrada,
+        empresaId || null,
+        empresaNome,
+        solicitante || null,
+        cnpj || null,
+        emailEmpresa || null,
+        endereco || null,
+        telefoneEmpresa || null,
+        cep || null,
+        tecnico || null,
+        telefoneTecnico || null,
+        emailTecnico || null,
+        clienteTelefone || null,
+        equipamento || null,
+        fabricante || null,
+        modelo || null,
+        numeroSerie || null,
+        observacoes || null,
+        imagens || null,
+        relatorioTecnicoId || null,
+      ]
     );
     return NextResponse.json({ message: 'OK' }, { status: 200 });
   } catch (e: any) {
@@ -100,25 +185,63 @@ export async function PUT(req: Request) {
     const body = await req.json();
     const {
       osId,
+      osNumero,
       dataEntrada,
       empresaId,
       empresaNome,
+      solicitante,
+      cnpj,
+      emailEmpresa,
+      endereco,
+      telefoneEmpresa,
+      cep,
+      tecnico,
+      telefoneTecnico,
+      emailTecnico,
       clienteTelefone,
       equipamento,
       fabricante,
       modelo,
       numeroSerie,
       observacoes,
-      imagens
+      imagens,
+      relatorioTecnicoId,
     } = body;
-    if (!osId || !dataEntrada || !empresaNome) {
+    if (!dataEntrada || !empresaNome) {
       return NextResponse.json({ message: 'Dados inválidos' }, { status: 400 });
     }
     conn = await mysql.createConnection(dbConfig);
     await ensureTables(conn);
     await conn.execute(
-      `UPDATE relatorio_entrada SET os_id=?, data_entrada=?, empresa_id=?, empresa_nome=?, cliente_telefone=?, equipamento=?, fabricante=?, modelo=?, numero_serie=?, observacoes=?, imagens=? WHERE id=?`,
-      [osId, dataEntrada, empresaId || null, empresaNome, clienteTelefone || null, equipamento || null, fabricante || null, modelo || null, numeroSerie || null, observacoes || null, imagens || null, id]
+      `UPDATE relatorio_entrada SET 
+        os_id=?, os_numero=?, data_entrada=?, empresa_id=?, empresa_nome=?, solicitante=?, cnpj=?, email_empresa=?, endereco=?, telefone_empresa=?, cep=?,
+        tecnico=?, telefone_tecnico=?, email_tecnico=?, cliente_telefone=?, equipamento=?, fabricante=?, modelo=?, numero_serie=?, observacoes=?, imagens=?, relatorio_tecnico_id=?
+       WHERE id=?`,
+      [
+        osId,
+        osNumero || null,
+        dataEntrada,
+        empresaId || null,
+        empresaNome,
+        solicitante || null,
+        cnpj || null,
+        emailEmpresa || null,
+        endereco || null,
+        telefoneEmpresa || null,
+        cep || null,
+        tecnico || null,
+        telefoneTecnico || null,
+        emailTecnico || null,
+        clienteTelefone || null,
+        equipamento || null,
+        fabricante || null,
+        modelo || null,
+        numeroSerie || null,
+        observacoes || null,
+        imagens || null,
+        relatorioTecnicoId || null,
+        id,
+      ]
     );
     return NextResponse.json({ message: 'OK' }, { status: 200 });
   } catch (e: any) {

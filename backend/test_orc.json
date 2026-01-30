@@ -1,0 +1,7 @@
+{
+  "numero": "ORC-TEST-2026-001",
+  "cliente": "Cliente Teste",
+  "descricao": "Teste do novo fluxo de orçamentos",
+  "valor": 1500.00,
+  "percentual": 10
+}

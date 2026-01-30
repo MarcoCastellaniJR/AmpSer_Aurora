@@ -23,8 +23,8 @@ export async function gerarPDFRelatorio(dados) {
 
     const page = await browser.newPage();
 
-    // Gerar HTML com estrutura idêntica à página, mas com cores invertidas
-    const html = gerarHTMLRelatorio(dados);
+    // Se customHtml for fornecido, use-o. Caso contrário, use o HTML padrão.
+    const html = dados.customHtml ? dados.customHtml : gerarHTMLRelatorio(dados);
 
     await page.setContent(html, { waitUntil: 'networkidle0' });
 
@@ -100,7 +100,7 @@ function gerarHTMLRelatorio(dados) {
           font-weight: 900;
           font-size: 14px;
           margin-bottom: 12px;
-          border-bottom: 2px solid #ddd;
+          border-bottom: 2px solid ${yellow};
           padding-bottom: 8px;
         }
 
@@ -278,6 +278,44 @@ function gerarHTMLRelatorio(dados) {
           </div>
         </div>
 
+        <!-- Vedações -->
+        ${dados.vedacoes && dados.vedacoes.length > 0 ? `
+          <div class="section">
+            <div class="section-title">VEDAÇÕES</div>
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>VEDAÇÃO</th>
+                  <th>MEDIDAS</th>
+                  <th style="width: 60px; text-align: center;">QTD</th>
+                  <th style="width: 70px; text-align: center;">TROCA</th>
+                  <th style="width: 90px; text-align: center;">INCLUSÃO</th>
+                  <th>USO</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${dados.vedacoes.map(ved => {
+                  const nomeVed = ved.nome || ved.vedacaoNome || ved.vedacaoId || '';
+                  const uso = ved.usoNome || ved.usoId || '';
+                  return `
+                    <tr>
+                      <td>${nomeVed}</td>
+                      <td>${ved.medidas || ''}</td>
+                      <td style="text-align: center;">${ved.quantidade ?? 1}</td>
+                      <td style="text-align: center; font-weight: bold;">${ved.troca ? '✓' : ''}</td>
+                      <td style="text-align: center; font-weight: bold;">${ved.inclusao ? '✓' : ''}</td>
+                      <td>${uso}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+            ${dados.observacoesVedacoes ? `
+              <div style="margin-top: 8px; font-size: 11px;"><strong>Observações:</strong> ${dados.observacoesVedacoes}</div>
+            ` : ''}
+          </div>
+        ` : ''}
+
         <!-- Materiais para Compra -->
         ${dados.materiaisPraCompra && dados.materiaisPraCompra.length > 0 ? `
           <div class="section">
@@ -285,17 +323,19 @@ function gerarHTMLRelatorio(dados) {
             <table class="table">
               <thead>
                 <tr>
-                  <th>SEÇÃO</th>
+                  <th>PRODUTO / NOME</th>
                   <th>MEDIDAS</th>
                   <th>MATERIAL</th>
+                  <th style="width: 80px; text-align: center;">QTD</th>
                 </tr>
               </thead>
               <tbody>
                 ${dados.materiaisPraCompra.map(mat => `
                   <tr>
-                    <td>${mat.secao || ''}</td>
+                    <td>${(mat.nome || mat.secao || '') + (mat.isManual ? ' (Manual)' : '')}</td>
                     <td>${mat.medidas || ''}</td>
                     <td>${mat.material || ''}</td>
+                    <td style="text-align: center;">${mat.quantidade ?? 1}</td>
                   </tr>
                 `).join('')}
               </tbody>

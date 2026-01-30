@@ -25,6 +25,8 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 // Caminho absoluto para a cópia fixa em SISTEMA (Windows) - com subpasta "Relatório Técnico"
 const SISTEMA_DIR = 'C:\\Users\\ENGENHARIA\\Documents\\SISTEMA\\Relatório Técnico';
+// Compartilhamento de rede para disponibilizar relatórios a outros usuários
+const REDE_DIR = '\\\\Servidor\\REDE- AMPARO SERVICE\\relatorios_tec';
 
 // Gera caminho único evitando sobrescrita (_v2, _v3...)
 function getUniquePath(dir, baseName) {
@@ -40,6 +42,21 @@ function getUniquePath(dir, baseName) {
     candidate = path.join(dir, `${base}_v${counter}${ext}`);
   }
   return { fullPath: candidate, fileName: path.basename(candidate) };
+}
+
+// Salvar uma cópia na rede; falhas são apenas logadas
+function saveToRede(fileName, pdfBuffer) {
+  try {
+    if (!REDE_DIR) return;
+    if (!fs.existsSync(REDE_DIR)) {
+      fs.mkdirSync(REDE_DIR, { recursive: true });
+    }
+    const { fullPath } = getUniquePath(REDE_DIR, fileName);
+    fs.writeFileSync(fullPath, pdfBuffer);
+    console.log('[OK] Cópia salva em REDE:', fullPath);
+  } catch (err) {
+    console.error('[ERROR] Erro ao salvar cópia em REDE:', err.message);
+  }
 }
 
 // Função para obter IP local
@@ -60,12 +77,28 @@ const LOCAL_IP = getLocalIP();
 // Garantir que a pasta SISTEMA/Relatório Técnico existe
 if (!fs.existsSync(SISTEMA_DIR)) {
   fs.mkdirSync(SISTEMA_DIR, { recursive: true });
-  console.log('✅ Pasta criada na inicialização:', SISTEMA_DIR);
+  console.log('[OK] Pasta criada na inicialização:', SISTEMA_DIR);
+}
+if (REDE_DIR && !fs.existsSync(REDE_DIR)) {
+  try {
+    fs.mkdirSync(REDE_DIR, { recursive: true });
+    console.log('[OK] Pasta de rede verificada/criada:', REDE_DIR);
+  } catch (err) {
+    console.error('[ERROR] Não foi possível preparar a pasta de rede:', err.message);
+  }
 }
 
 // Middleware
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ limit: '50mb', extended: true }));
+
+// Middleware para logar todas as requisições (DEBUG) - ANTES de static files
+app.use((req, res, next) => {
+  console.log(`[REQUEST] ${req.method} ${req.path}`);
+  next();
+});
+
 app.use(express.static('public'));
 // Servir imagens do CHAT_IMG como arquivos estáticos
 app.use('/CHAT_IMG', express.static(path.join(__dirname, 'CHAT_IMG')));
@@ -90,11 +123,11 @@ async function testConnection() {
   try {
     const connection = await mysql.createConnection(dbConfig);
     const [rows] = await connection.query('SELECT 1 as connection_test');
-    console.log('✅ Banco de dados conectado com sucesso!');
+    console.log('[OK] Banco de dados conectado com sucesso!');
     await connection.end();
     return true;
   } catch (error) {
-    console.error('❌ Erro ao conectar ao banco de dados:', error.message);
+    console.error('[ERROR] Erro ao conectar ao banco de dados:', error.message);
     return false;
   }
 }
@@ -111,7 +144,7 @@ app.post('/api/copiar-imagem-pedido', async (req, res) => {
   try {
     const { pedidoId, osId, caminhoOrigem, nomeDestino } = req.body;
 
-    if (!pedidoId || !osId || !caminhoOrigem || !nomeDestino) {
+    if (!pedidoId || osId === undefined || osId === null || !caminhoOrigem || !nomeDestino) {
       return res.status(400).json({ sucesso: false, mensagem: 'pedidoId, osId, caminhoOrigem e nomeDestino são obrigatórios' });
     }
 
@@ -661,24 +694,21 @@ app.post('/api/relatorios/exportar', async (req, res) => {
     const dataStr = agora.toISOString().slice(0, 10);
     const horaStr = agora.toTimeString().slice(0, 8).replace(/:/g, '-');
     const fileName = `Relatorio_OS-${dados.osNumero || 'DRAFT'}_${dataStr}_${horaStr}.pdf`;
-    const downloadsDir = path.join(os.homedir(), 'Downloads');
-    // Caminhos únicos para evitar conflito de nome
-    const { fullPath: filePath, fileName: downloadName } = getUniquePath(downloadsDir, fileName);
+    // Salvar somente em SISTEMA (sem cópia em Downloads)
     const { fullPath: sistemaPath, fileName: sistemaName } = getUniquePath(SISTEMA_DIR, fileName);
 
-    fs.writeFileSync(filePath, pdfBuffer);
     try {
       fs.writeFileSync(sistemaPath, pdfBuffer);
       console.log('📂 Cópia salva em SISTEMA:', sistemaPath);
+      saveToRede(sistemaName, pdfBuffer);
     } catch (err) {
       console.error('⚠️ Erro ao salvar cópia em SISTEMA:', err.message);
     }
 
     console.log('✅ PDF exportado com sucesso!');
-    console.log('📍 Local:', filePath);
     console.log('📦 Tamanho:', Math.round(pdfBuffer.length / 1024), 'KB');
 
-    return res.json({ success: true, path: filePath, fileName: downloadName, sistemaPath, sistemaFileName: sistemaName, size: pdfBuffer.length });
+    return res.json({ success: true, sistemaPath, sistemaFileName: sistemaName, size: pdfBuffer.length });
   } catch (error) {
     console.error('Erro ao exportar PDF:', error.message);
     return res.status(500).json({ success: false, error: error.message });
@@ -717,6 +747,7 @@ app.post('/api/relatorios/exportar-download', async (req, res) => {
       fs.writeFileSync(sistemaPath, pdfBuffer);
       console.log('📂 Cópia salva em SISTEMA (download route):', sistemaPath);
       headerName = sistemaName; // Usar nome único também no header para o download
+      saveToRede(sistemaName, pdfBuffer);
     } catch (err) {
       console.error('⚠️ Erro ao salvar em SISTEMA (download route):', err.message);
     }
@@ -751,15 +782,13 @@ app.post('/api/relatorios/download-from-sistema', async (req, res) => {
     }
 
     const pdfBuffer = fs.readFileSync(filePath);
-    
+
     console.log('✅ PDF lido com sucesso da pasta SISTEMA');
     console.log('   Tamanho:', (pdfBuffer.length / 1024).toFixed(2), 'KB');
 
-    // Retornar o PDF exatamente como está salvo
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
     res.setHeader('Content-Length', pdfBuffer.length);
-    
     return res.send(pdfBuffer);
   } catch (error) {
     console.error('Erro ao ler PDF da pasta SISTEMA:', error.message);
@@ -770,7 +799,7 @@ app.post('/api/relatorios/download-from-sistema', async (req, res) => {
 // Rota: Gerar PDF e enviar por email para destinatários cadastrados
 app.post('/api/relatorios/enviar-email', async (req, res) => {
   try {
-    const { dados } = req.body;
+    const { dados, destinatarioPrincipal = 'engenharia@amparoservice.com.br', copias = [] } = req.body || {};
 
     if (!dados) {
       return res.status(400).json({ success: false, error: 'Dados do relatório são obrigatórios' });
@@ -783,17 +812,7 @@ app.post('/api/relatorios/enviar-email', async (req, res) => {
     const dataStr = agora.toISOString().slice(0, 10);
     const horaStr = agora.toTimeString().slice(0, 8).replace(/:/g, '-');
     const fileName = `Relatorio_OS-${dados.osNumero || 'DRAFT'}_${dataStr}_${horaStr}.pdf`;
-    
-    // Salvar cópia em SISTEMA (mesmo que no exportar)
-    try {
-      const { fullPath: sistemaPath, fileName: sistemaName } = getUniquePath(SISTEMA_DIR, fileName);
-      fs.writeFileSync(sistemaPath, pdfBuffer);
-      console.log('📂 Cópia salva em SISTEMA (email route):', sistemaPath);
-    } catch (err) {
-      console.error('⚠️ Erro ao salvar cópia em SISTEMA (email route):', err.message);
-    }
-    
-    // Salvar temporariamente para anexar ao email
+
     const tempDir = path.join(os.tmpdir(), 'amparo_relatorios');
     if (!fs.existsSync(tempDir)) {
       fs.mkdirSync(tempDir, { recursive: true });
@@ -801,27 +820,10 @@ app.post('/api/relatorios/enviar-email', async (req, res) => {
     const tempFilePath = path.join(tempDir, fileName);
     fs.writeFileSync(tempFilePath, pdfBuffer);
 
-    // ✅ PRODUÇÃO: Enviar para engenharia (principal) + outros em cópia
-    const destinatarioPrincipal = process.env.EMAIL_ENGENHARIA;
-    const copias = [
-      process.env.EMAIL_ESCRITORIO,
-      process.env.EMAIL_ESCRITORIO2,
-      process.env.EMAIL_GERENCIA,
-    ].filter(Boolean);
-
-    if (!destinatarioPrincipal) {
-      return res.status(400).json({ 
-        success: false, 
-        error: 'EMAIL_ENGENHARIA não configurado no .env' 
-      });
-    }
-
-    console.log('📧 Enviando email para:', destinatarioPrincipal);
     if (copias.length > 0) {
       console.log('📋 Cópias (CC):', copias.join(', '));
     }
 
-    // Enviar email com PDF anexo
     const assunto = `Relatório Técnico - OS ${dados.osNumero || 'DRAFT'} - ${dados.empresa || 'Cliente'}`;
     const texto = `
 Segue em anexo o Relatório Técnico:
@@ -870,7 +872,6 @@ Sistema Amparo Service
       ],
     });
 
-    // Limpar arquivo temporário
     try {
       fs.unlinkSync(tempFilePath);
     } catch (e) {
@@ -996,6 +997,343 @@ app.get('/api/relatorios', async (req, res) => {
   } catch (error) {
     console.error('❌ Erro ao buscar relatório:', error.message);
     res.status(500).json({ error: 'Erro ao buscar relatório' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// POST /api/relatorios/entrada - Salvar relatório de entrada com imagens
+app.post('/api/relatorios/entrada', async (req, res) => {
+  console.log('[ROUTE] POST /api/relatorios/entrada recebida');
+  let connection;
+  try {
+    const payload = req.body;
+    console.log('[PAYLOAD] Tamanho:', Object.keys(payload).length, 'campos');
+    
+    console.log('\n[POST] /api/relatorios/entrada');
+    
+    // Sanitizar e preparar os dados
+    const sanitizar = (valor) => {
+      if (valor === undefined || valor === null || valor === '') return null;
+      return valor;
+    };
+
+    // Formatar data para MySQL (YYYY-MM-DD)
+    const formatarData = (dataString) => {
+      if (!dataString) return null;
+      try {
+        // Se já está no formato YYYY-MM-DD, retorna como está
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dataString)) {
+          return dataString;
+        }
+        // Se está em ISO (2026-01-29T03:00:00.000Z), extrai apenas a data
+        if (dataString.includes('T')) {
+          return dataString.split('T')[0];
+        }
+        // Tenta parse se for outro formato
+        const date = new Date(dataString);
+        if (!isNaN(date.getTime())) {
+          return date.toISOString().split('T')[0];
+        }
+        return null;
+      } catch (e) {
+        console.warn(`[WARN] Erro ao formatar data: ${dataString}`);
+        return null;
+      }
+    };
+    
+    // Array com os dados no mesmo ordem das colunas da tabela
+    // (SEM id pois é auto-increment)
+    const dados = {
+      os_id: sanitizar(payload.osId),
+      data_entrada: formatarData(payload.dataEntrada),
+      empresa_id: sanitizar(payload.empresaId),
+      empresa_nome: sanitizar(payload.empresaNome),
+      solicitante: sanitizar(payload.solicitante),
+      cnpj: sanitizar(payload.cnpj),
+      email_empresa: sanitizar(payload.emailEmpresa),
+      telefone_empresa: sanitizar(payload.telefoneEmpresa),
+      cep: sanitizar(payload.cep),
+      endereco: sanitizar(payload.endereco),
+      tecnico: sanitizar(payload.tecnico),
+      telefone_tecnico: sanitizar(payload.telefoneTecnico),
+      email_tecnico: sanitizar(payload.emailTecnico),
+      cliente_telefone: sanitizar(payload.clienteTelefone),
+      equipamento: sanitizar(payload.equipamento),
+      fabricante: sanitizar(payload.fabricante),
+      modelo: sanitizar(payload.modelo),
+      numero_serie: sanitizar(payload.numeroSerie),
+      observacoes: sanitizar(payload.observacoes)
+    };
+    
+    // Processar imagens
+    let imagensJson = '[]';
+    let imagensPaths = '[]';
+    let servicosJson = '[]';
+    let totalImagens = 0;
+    
+    if (payload.imagens && payload.imagens !== '[]') {
+      try {
+        const servicos = JSON.parse(payload.imagens);
+        
+        console.log(`[DEBUG] Total de serviços recebidos: ${servicos.length}`);
+        servicos.forEach((s, idx) => {
+          console.log(`  Serviço ${idx}: ${s.nome}, Fotos: ${s.fotos ? s.fotos.length : 0}`);
+        });
+        
+        if (Array.isArray(servicos) && servicos.length > 0) {
+          const osDir = (dados.os_id || 'SEM_OS').replace(/[/\\:*?"<>|]/g, '_');
+          const pastaOS = path.join(__dirname, 'public', 'relatoriosIMG', osDir);
+          
+          console.log(`[DEBUG] Salvando imagens em: ${pastaOS}`);
+          
+          // Criar pasta se não existir
+          if (!fs.existsSync(pastaOS)) {
+            fs.mkdirSync(pastaOS, { recursive: true });
+            console.log(`[OK] Pasta criada: ${pastaOS}`);
+          }
+          
+          const imagensRef = [];
+          const imagensPastasRef = [];
+          const servicosProcessados = [];
+          
+          // Processar cada serviço e suas fotos
+          servicos.forEach((servico) => {
+            const servicoProcessado = {
+              id: servico.id,
+              nome: servico.nome || 'Serviço sem nome',
+              observacoes: servico.observacoes || '',
+              fotos: []
+            };
+            
+            if (servico.fotos && Array.isArray(servico.fotos)) {
+              console.log(`[DEBUG] Processando serviço: ${servico.nome}, ${servico.fotos.length} fotos`);
+              
+              servico.fotos.forEach((foto, fIdx) => {
+                console.log(`[DEBUG] Foto ${fIdx}:`);
+                console.log(`  - Keys: ${Object.keys(foto).join(', ')}`);
+                console.log(`  - annotated presente: ${!!foto.annotated}, tamanho: ${foto.annotated ? foto.annotated.substring(0, 50) : 'N/A'}`);
+                console.log(`  - original presente: ${!!foto.original}, tamanho: ${foto.original ? foto.original.substring(0, 50) : 'N/A'}`);
+                
+                // Usar foto.annotated se existir, caso contrário usar foto.original
+                const imagemBase64 = foto.annotated || foto.original;
+                
+                if (imagemBase64) {
+                  console.log(`[DEBUG] Salvando foto ${fIdx} do serviço ${servico.nome}`);
+                  // Padrão de nome: OS_SERVICO_FOTO_TIMESTAMP.png
+                  const osLimpo = (dados.os_id || 'SEM_OS').replace(/[/\\:*?"<>|\s]/g, '_').substring(0, 30);
+                  const servicoLimpo = (servico.nome || 'Servico').replace(/[/\\:*?"<>|\s]/g, '_').substring(0, 20);
+                  const timestamp = Date.now() + fIdx;
+                  const nomeArquivo = `${osLimpo}_${servicoLimpo}_foto${fIdx + 1}_${timestamp}.png`;
+                  const caminhoCompleto = path.join(pastaOS, nomeArquivo);
+                  try {
+                    // Extrair base64 e salvar arquivo (aceita qualquer prefixo data:image)
+                    const base64Data = imagemBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
+                    fs.writeFileSync(caminhoCompleto, Buffer.from(base64Data, 'base64'));
+                    const urlImagem = `/relatoriosIMG/${osDir}/${nomeArquivo}`;
+                    // Guardar referência relativa (para frontend acessar)
+                    imagensRef.push({
+                      servico: servico.nome,
+                      arquivo: nomeArquivo,
+                      url: urlImagem
+                    });
+                    // Guardar caminho absoluto (para backend recuperar)
+                    imagensPastasRef.push({
+                      servico: servico.nome,
+                      arquivo: nomeArquivo,
+                      caminho: caminhoCompleto
+                    });
+                    // Adicionar foto ao serviço processado
+                    servicoProcessado.fotos.push({
+                      url: urlImagem,
+                      arquivo: nomeArquivo,
+                      temAnnotacao: !!foto.annotated
+                    });
+                    totalImagens++;
+                    console.log(`[OK] Imagem salva: ${nomeArquivo} | temAnnotacao=${!!foto.annotated}`);
+                  } catch (e) {
+                    console.warn(`[WARN] Erro ao salvar: ${nomeArquivo} - ${e.message}`);
+                  }
+                } else {
+                  console.log(`[WARN] Foto ${fIdx} sem imagem (annotated e original vazios)`);
+                }
+              });
+            }
+            
+            servicosProcessados.push(servicoProcessado);
+          });
+          
+          imagensJson = JSON.stringify(imagensRef);
+          imagensPaths = JSON.stringify(imagensPastasRef);
+          servicosJson = JSON.stringify(servicosProcessados);
+          
+          console.log(`[INFO] Total de ${totalImagens} imagens salvas para ${servicosProcessados.length} serviços`);
+        }
+      } catch (e) {
+        console.warn(`[WARN] Erro ao processar imagens: ${e.message}`);
+      }
+    }
+    
+    // Conectar ao banco
+    connection = await mysql.createConnection(dbConfig);
+    
+    // Verificar se já existe relatório com esta OS
+    const [existente] = await connection.query(
+      'SELECT id FROM relatorio_entrada WHERE os_id = ?',
+      [dados.os_id]
+    );
+    
+    let result;
+    let isUpdate = false;
+    
+    if (existente.length > 0) {
+      // UPDATE - Relatório existente
+      isUpdate = true;
+      const idExistente = existente[0].id;
+      
+      console.log(`[INFO] Atualizando relatório existente ID=${idExistente}, OS=${dados.os_id}`);
+      
+      const updateQuery = `
+        UPDATE relatorio_entrada SET
+          data_entrada = ?,
+          empresa_id = ?,
+          empresa_nome = ?,
+          solicitante = ?,
+          cnpj = ?,
+          email_empresa = ?,
+          telefone_empresa = ?,
+          cep = ?,
+          endereco = ?,
+          tecnico = ?,
+          telefone_tecnico = ?,
+          email_tecnico = ?,
+          cliente_telefone = ?,
+          equipamento = ?,
+          fabricante = ?,
+          modelo = ?,
+          numero_serie = ?,
+          observacoes = ?,
+          imagens_json = ?,
+          imagens_paths = ?,
+          servicos_json = ?
+        WHERE id = ?
+      `;
+      
+      const valores = [
+        dados.data_entrada, dados.empresa_id, dados.empresa_nome,
+        dados.solicitante, dados.cnpj, dados.email_empresa, dados.telefone_empresa,
+        dados.cep, dados.endereco, dados.tecnico, dados.telefone_tecnico,
+        dados.email_tecnico, dados.cliente_telefone, dados.equipamento,
+        dados.fabricante, dados.modelo, dados.numero_serie, dados.observacoes,
+        imagensJson, imagensPaths, servicosJson,
+        idExistente
+      ];
+      
+      const [updateResult] = await connection.query(updateQuery, valores);
+      
+      console.log(`[OK] Relatório atualizado ID=${idExistente}`);
+      console.log(`[DATA] OS=${dados.os_id}, Empresa=${dados.empresa_nome}, Imagens=${totalImagens}`);
+      
+      res.json({
+        success: true,
+        id: idExistente,
+        imagensSalvas: totalImagens,
+        updated: true
+      });
+      
+    } else {
+      // INSERT - Novo relatório
+      console.log(`[INFO] Criando novo relatório para OS=${dados.os_id}`);
+      
+      const camposDB = [
+        'os_id', 'data_entrada', 'empresa_id', 'empresa_nome', 'solicitante',
+        'cnpj', 'email_empresa', 'telefone_empresa', 'cep', 'endereco',
+        'tecnico', 'telefone_tecnico', 'email_tecnico', 'cliente_telefone',
+        'equipamento', 'fabricante', 'modelo', 'numero_serie', 'observacoes',
+        'imagens_json', 'imagens_paths', 'servicos_json'
+      ];
+      
+      const valores = [
+        dados.os_id, dados.data_entrada, dados.empresa_id, dados.empresa_nome,
+        dados.solicitante, dados.cnpj, dados.email_empresa, dados.telefone_empresa,
+        dados.cep, dados.endereco, dados.tecnico, dados.telefone_tecnico,
+        dados.email_tecnico, dados.cliente_telefone, dados.equipamento,
+        dados.fabricante, dados.modelo, dados.numero_serie, dados.observacoes,
+        imagensJson, imagensPaths, servicosJson
+      ];
+      
+      const placeholders = camposDB.map(() => '?').join(', ');
+      const query = `INSERT INTO relatorio_entrada (${camposDB.join(', ')}) VALUES (${placeholders})`;
+      
+      const [insertResult] = await connection.query(query, valores);
+      
+      console.log(`[OK] Relatório criado com ID ${insertResult.insertId}`);
+      console.log(`[DATA] OS=${dados.os_id}, Empresa=${dados.empresa_nome}, Imagens=${totalImagens}`);
+      
+      res.json({
+        success: true,
+        id: insertResult.insertId,
+        imagensSalvas: totalImagens
+      });
+    }
+    
+  } catch (error) {
+    console.error('[ERROR] Erro:', error.message);
+    res.status(500).json({ error: error.message });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// GET /api/relatorios/entrada - Buscar relatório de entrada por OS
+app.get('/api/relatorios/entrada', async (req, res) => {
+  let connection;
+  try {
+    const { osNumero } = req.query;
+    
+    if (!osNumero) {
+      return res.status(400).json({ error: 'osNumero não fornecido' });
+    }
+    
+    connection = await mysql.createConnection(dbConfig);
+    
+    // Buscar relatório de entrada pelo código da OS
+    const [relatorios] = await connection.query(
+      'SELECT * FROM relatorio_entrada WHERE os_id = ? ORDER BY id DESC LIMIT 1',
+      [osNumero]
+    );
+    
+    if (relatorios.length === 0) {
+      console.log('[INFO] Nenhum relatório encontrado para OS:', osNumero);
+      return res.json(null);
+    }
+    
+    console.log('[INFO] Relatório encontrado para OS:', osNumero);
+    res.json(relatorios);
+  } catch (error) {
+    console.error('[ERROR] Erro ao buscar relatório de entrada:', error.message);
+    res.status(500).json({ error: 'Erro ao buscar relatório' });
+  } finally {
+    if (connection) await connection.end();
+  }
+});
+
+// GET /api/relatorios/entrada/lista - Listar todas as OS dos relatórios de entrada
+app.get('/api/relatorios/entrada/lista', async (req, res) => {
+  let connection;
+  try {
+    connection = await mysql.createConnection(dbConfig);
+    
+    // Buscar todas as OS únicas dos relatórios de entrada
+    const [relatorios] = await connection.query(
+      'SELECT id, os_id, empresa_nome FROM relatorio_entrada WHERE os_id IS NOT NULL ORDER BY id DESC'
+    );
+    
+    console.log('[INFO] Listando OS de relatórios:', relatorios.length);
+    res.json(relatorios);
+  } catch (error) {
+    console.error('[ERROR] Erro ao listar OS de relatórios:', error.message);
+    res.status(500).json({ error: 'Erro ao listar OS' });
   } finally {
     if (connection) await connection.end();
   }
@@ -1791,6 +2129,123 @@ app.delete('/api/pop/fotos/campo', async (req, res) => {
 
 // ==================== EXPORTAÇÃO DE PDF POP ====================
 
+// ==================== EXPORTAÇÃO DE RELATÓRIO TÉCNICO ====================
+app.post('/api/relatorios/exportar', async (req, res) => {
+  try {
+    const { dados } = req.body || {};
+
+    if (!dados) {
+      return res.status(400).json({ error: 'Dados não fornecidos para exportação' });
+    }
+
+    // Garantir que vedações existe como array
+    if (!Array.isArray(dados.vedacoes)) {
+      dados.vedacoes = [];
+    }
+
+    console.log('📥 Recebido pedido de exportação de relatório técnico');
+    console.log('   OS:', dados.osNumero || 'N/D');
+    console.log('   Empresa:', dados.empresa || 'N/D');
+    console.log('   Vedações recebidas:', dados.vedacoes.length);
+    if (dados.vedacoes.length > 0) {
+      console.log('   Exemplo vedação[0]:', {
+        vedacaoId: dados.vedacoes[0]?.vedacaoId,
+        vedacaoNome: dados.vedacoes[0]?.vedacaoNome || dados.vedacoes[0]?.nome,
+        medidas: dados.vedacoes[0]?.medidas,
+        quantidade: dados.vedacoes[0]?.quantidade,
+      });
+    }
+
+    const pdfBuffer = await gerarPDFRelatorio(dados);
+
+    if (!pdfBuffer || pdfBuffer.length === 0) {
+      return res.status(500).json({ error: 'Falha ao gerar PDF (buffer vazio)' });
+    }
+
+    const dataStr = (dados.data || new Date().toISOString().slice(0, 10)).replace(/\//g, '-');
+    const empresaSlug = (dados.empresa || 'CLIENTE').replace(/[^a-zA-Z0-9-_ ]/g, '_');
+    const osSlug = (dados.osNumero || 'OS').replace(/[^a-zA-Z0-9-_ ]/g, '_');
+    const fileName = `Relatorio_${osSlug}_${empresaSlug}_${dataStr}.pdf`;
+
+    const { fullPath: sistemaPath, fileName: sistemaFileName } = getUniquePath(SISTEMA_DIR, fileName);
+    fs.writeFileSync(sistemaPath, pdfBuffer);
+    console.log('💾 PDF salvo em SISTEMA:', sistemaPath);
+
+    // Salvar cópia na rede (best-effort)
+    saveToRede(sistemaFileName, pdfBuffer);
+
+    return res.json({
+      success: true,
+      sistemaPath,
+      sistemaFileName,
+    });
+  } catch (error) {
+    console.error('❌ Erro ao exportar relatório técnico:', error.message);
+    return res.status(500).json({ error: 'Erro ao exportar PDF', details: error.message });
+  }
+});
+
+// ==================== EXPORTAÇÃO DE RELATÓRIO DE FOTOS (ENTRADA) ====================
+// Salva PDF em C:\Users\ENGENHARIA\Documents\SISTEMA\RelatórioDeFotos
+app.post('/api/relatorios-entrada/exportar-fotos', async (req, res) => {
+  try {
+    const { empresa, data, tecnico, servicos } = req.body || {};
+    const destinoDir = 'C:/Users/ENGENHARIA/Documents/SISTEMA/RelatórioDeFotos';
+    if (!fs.existsSync(destinoDir)) fs.mkdirSync(destinoDir, { recursive: true });
+
+    const agora = new Date();
+    const dataStr = agora.toISOString().slice(0, 10);
+    const horaStr = agora.toTimeString().slice(0, 8).replace(/:/g, '-');
+    const fileName = `Relatorio_Fotos_${dataStr}_${horaStr}.pdf`;
+    const fullPath = path.join(destinoDir, fileName);
+
+    // Monta PDF simples com pdf-lib já importado no topo
+    const pdfDoc = await PDFDocument.create();
+    const page = pdfDoc.addPage([595.28, 841.89]);
+    const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+    let y = 800;
+    const addText = (text, size = 12, bold = false) => {
+      page.drawText(text || '', {
+        x: 50,
+        y,
+        size,
+        font: bold ? helveticaBold : helvetica,
+        color: rgb(0, 0, 0),
+      });
+      y -= size + 6;
+    };
+
+    addText('Relatório de Fotos', 18, true);
+    addText(`Empresa: ${empresa || 'N/D'}`, 12);
+    addText(`Técnico: ${tecnico || 'N/D'}`, 12);
+    addText(`Data: ${data || dataStr}`, 12);
+    addText('');
+    addText('Serviços / Observações:', 14, true);
+
+    const lista = Array.isArray(servicos) ? servicos : [];
+    if (lista.length === 0) {
+      addText('- Nenhum serviço informado');
+    } else {
+      lista.forEach((s, idx) => {
+        addText(`${idx + 1}. ${s.nome || 'Serviço'} - ${s.observacoes || s.observacoesGeral || ''}`);
+      });
+    }
+
+    const pdfBytes = await pdfDoc.save();
+    fs.writeFileSync(fullPath, pdfBytes);
+
+    console.log('✅ PDF de fotos salvo em', fullPath);
+    return res.json({ path: fullPath, fileName });
+  } catch (error) {
+    console.error('Erro ao exportar relatório de fotos:', error.message);
+    return res.status(500).json({ error: error.message || 'Erro ao exportar PDF' });
+  }
+});
+
+// ==================== EXPORTAÇÃO DE PDF POP ====================
+
 // Rota: Exportar POP como PDF e enviar para download
 app.post('/api/pop/exportar-pdf', async (req, res) => {
   try {
@@ -1914,26 +2369,31 @@ app.post('/api/pop/exportar-pdf', async (req, res) => {
     const horaStr = agora.toTimeString().slice(0, 8).replace(/:/g, '-');
     const fileName = `POP_${dados.pop_codigo || 'DRAFT'}_${dataStr}_${horaStr}.pdf`;
 
-    // Salvar cópia em Downloads (caso Windows)
+    // Salvar no diretório específico: C:\Users\ENGENHARIA\Documents\SISTEMA\POP
     try {
-      const downloadDir = path.join(os.homedir(), 'Downloads');
-      if (!fs.existsSync(downloadDir)) {
-        fs.mkdirSync(downloadDir, { recursive: true });
+      const popDir = 'C:\\Users\\ENGENHARIA\\Documents\\SISTEMA\\POP';
+      if (!fs.existsSync(popDir)) {
+        fs.mkdirSync(popDir, { recursive: true });
+        console.log('📁 Diretório criado:', popDir);
       }
-      const { fullPath: downloadPath, fileName: downloadName } = getUniquePath(downloadDir, fileName);
-      fs.writeFileSync(downloadPath, pdfBuffer);
-      console.log('📂 PDF salvo em Downloads:', downloadPath);
+      const { fullPath: popPath, fileName: popName } = getUniquePath(popDir, fileName);
+      fs.writeFileSync(popPath, pdfBuffer);
+      console.log('✅ PDF salvo com sucesso em:', popPath);
       
       // Retornar confirmação de sucesso
       res.setHeader('Content-Type', 'application/json');
       return res.json({ 
         sucesso: true, 
-        mensagem: 'PDF gerado e salvo em Downloads',
-        arquivo: downloadName,
-        caminho: downloadPath
+        mensagem: 'PDF gerado e salvo com sucesso',
+        arquivo: popName,
+        caminho: popPath,
+        pop_nome: dados.pop_nome,
+        pop_codigo: dados.pop_codigo,
+        data_criacao: dataStr,
+        hora_criacao: horaStr
       });
     } catch (err) {
-      console.error('❌ Erro ao salvar em Downloads:', err.message);
+      console.error('❌ Erro ao salvar PDF:', err.message);
       return res.status(500).json({ error: `Erro ao salvar PDF: ${err.message}` });
     }
   } catch (error) {
@@ -1945,47 +2405,540 @@ app.post('/api/pop/exportar-pdf', async (req, res) => {
 
 // ==================== FIM APIs POP ====================
 
+// ==================== INÍCIO APIs ORÇAMENTOS ====================
+
+// GET - Listar todos os orçamentos
+app.get('/api/orcamentos', async (req, res) => {
+  try {
+    const connection = await mysql.createConnection(dbConfig);
+    const [orcamentos] = await connection.query('SELECT * FROM orcamentos ORDER BY data_criacao DESC');
+    await connection.end();
+    console.log('📋 Retornando', orcamentos.length, 'orçamentos');
+    console.log('📊 Detalhes dos orçamentos:', orcamentos.map((o) => ({ 
+      id: o.id, 
+      numero: o.numero, 
+      status: o.status,
+      cliente: o.cliente,
+      valor: o.valor,
+      data_enviar: o.data_enviar
+    })));
+    res.json(orcamentos);
+  } catch (error) {
+    console.error('❌ Erro ao listar orçamentos:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET - Listar empresas para autocomplete
+app.get('/api/empresas-list', async (req, res) => {
+  try {
+    const connection = await mysql.createConnection(dbConfig);
+    const [empresas] = await connection.query('SELECT id, nome FROM empresas LIMIT 50');
+    await connection.end();
+    res.json(empresas);
+  } catch (error) {
+    console.error('❌ Erro ao buscar empresas:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET - Listar empresas para autocomplete
+app.get('/api/empresas-autocomplete', async (req, res) => {
+  try {
+    const { busca } = req.query;
+    console.log('📥 GET /api/empresas-autocomplete', { busca });
+    const connection = await mysql.createConnection(dbConfig);
+    
+    let query = 'SELECT id, nome FROM empresas WHERE 1=1';
+    const params = [];
+    
+    if (busca) {
+      query += ' AND nome LIKE ?';
+      params.push(`%${busca}%`);
+    }
+    
+    query += ' ORDER BY nome ASC LIMIT 20';
+    console.log('🔍 Query:', query, 'Params:', params);
+    const [empresas] = await connection.query(query, params);
+    console.log('✅ Empresas retornadas:', empresas.length, empresas);
+    await connection.end();
+    
+    res.json(empresas);
+  } catch (error) {
+    console.error('❌ Erro ao buscar empresas:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET - Buscar OS por status (para autocomplete no RelatorioIMG)
+app.get('/api/os-autocomplete', async (req, res) => {
+  try {
+    const { busca } = req.query;
+    console.log('📥 GET /api/os-autocomplete', { busca });
+    const connection = await mysql.createConnection(dbConfig);
+    
+    // Buscar todas as OS dos orçamentos (sem filtro rígido de status)
+    // Apenas exclui status específicos se necessário
+    let query = `
+      SELECT id, numero, os_codigo, os_nome, cliente, status, data_criacao
+      FROM orcamentos 
+      WHERE 1=1
+    `;
+    const params = [];
+    
+    if (busca) {
+      query += ' AND (numero LIKE ? OR os_codigo LIKE ? OR os_nome LIKE ? OR cliente LIKE ?)';
+      const searchTerm = `%${busca}%`;
+      params.push(searchTerm, searchTerm, searchTerm, searchTerm);
+    }
+    
+    query += ' ORDER BY data_criacao DESC LIMIT 30';
+    console.log('🔍 Query:', query, 'Params:', params);
+    const [orcamentos] = await connection.query(query, params);
+    console.log('✅ OS retornadas:', orcamentos.length, orcamentos);
+    await connection.end();
+    
+    res.json(orcamentos);
+  } catch (error) {
+    console.error('❌ Erro ao buscar OS:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+
+// GET - Obter um orçamento específico
+app.get('/api/orcamentos/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const connection = await mysql.createConnection(dbConfig);
+    const [orcamentos] = await connection.query(
+      'SELECT * FROM orcamentos WHERE id = ?',
+      [id]
+    );
+    await connection.end();
+
+    if (orcamentos.length === 0) {
+      return res.status(404).json({ error: 'Orçamento não encontrado' });
+    }
+
+    res.json(orcamentos[0]);
+  } catch (error) {
+    console.error('❌ Erro ao obter orçamento:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// POST - Criar novo orçamento
+app.post('/api/orcamentos', async (req, res) => {
+  try {
+    const { numero, cliente, descricao, valor, status, percentual, os_codigo, os_nome } = req.body;
+
+    console.log('📤 POST /api/orcamentos recebido:', { numero, cliente, descricao, valor, status, percentual, os_codigo, os_nome });
+
+    // Validações
+    if (!cliente || !descricao || !valor) {
+      return res.status(400).json({ error: 'Campos obrigatórios faltando: cliente, descricao, valor' });
+    }
+    
+    if (!os_codigo || !os_nome) {
+      return res.status(400).json({ error: 'Campos obrigatórios faltando: os_codigo, os_nome' });
+    }
+
+    const connection = await mysql.createConnection(dbConfig);
+    
+    // Nome do orçamento é gerado automaticamente no frontend a partir de os_codigo + os_nome
+    const numeroFinal = numero || `OS ${os_codigo} - ${os_nome}`;
+    // Status padrão é 'rascunho' (Orçamento a Enviar)
+    const finalStatus = status || 'rascunho';
+    
+    // Calcular data_enviar (1 semana após hoje)
+    const dataEnviar = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    
+    console.log('💾 Salvando orçamento com status:', finalStatus, 'e data_enviar:', dataEnviar);
+    
+    const [result] = await connection.query(
+      `INSERT INTO orcamentos 
+       (numero, cliente, descricao, valor, status, data_prevista_entrega, percentual, data_enviar, data_fechamento, os_codigo, os_nome) 
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [numeroFinal, cliente, descricao, valor, finalStatus, null, parseFloat(percentual) || 0.00, dataEnviar, null, os_codigo || null, os_nome || null]
+    );
+
+    await connection.end();
+    
+    console.log('✅ Orçamento criado com sucesso - ID:', result.insertId);
+    
+    res.status(201).json({
+      id: result.insertId,
+      numero: numeroFinal,
+      cliente,
+      descricao,
+      valor,
+      status: finalStatus,
+      data_prevista_entrega: null,
+      percentual: parseFloat(percentual) || 0.00,
+      data_enviar: dataEnviar,
+      data_fechamento: null,
+      os_codigo: os_codigo || null,
+      os_nome: os_nome || null,
+    });
+  } catch (error) {
+    console.error('❌ Erro ao criar orçamento:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// PUT - Atualizar orçamento
+app.put('/api/orcamentos/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { numero, cliente, descricao, valor, status, data_prevista_entrega, percentual, data_enviar, data_fechamento, usuario_nome, os_codigo, os_nome } = req.body;
+
+    const connection = await mysql.createConnection(dbConfig);
+
+    // Verificar se existe
+    const [existing] = await connection.query(
+      'SELECT numero, cliente, descricao, valor, percentual, status, data_prevista_entrega, data_enviar, data_fechamento, os_codigo, os_nome FROM orcamentos WHERE id = ?',
+      [id]
+    );
+
+    if (existing.length === 0) {
+      await connection.end();
+      return res.status(404).json({ error: 'Orçamento não encontrado' });
+    }
+
+    const oldRow = existing[0];
+    const oldStatus = oldRow.status;
+    const oldDataEnviar = oldRow.data_enviar;
+    let updateDataEnviar = data_enviar || oldDataEnviar;
+    let updateDataFechamento = data_fechamento;
+
+    // Se mudou para 'enviado' e não tem data_enviar, calcular
+    if (status === 'enviado' && !updateDataEnviar) {
+      updateDataEnviar = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    }
+
+    const newNumero = numero ?? oldRow.numero;
+    const newCliente = cliente ?? oldRow.cliente;
+    const newDescricao = descricao ?? oldRow.descricao;
+    const newValor = valor ?? oldRow.valor;
+    const newPercentual = percentual ?? oldRow.percentual;
+    const newStatus = status ?? oldRow.status;
+    const newDataPrevista = data_prevista_entrega ?? (oldRow.data_prevista_entrega ? oldRow.data_prevista_entrega.toISOString().split('T')[0] : null);
+    const newOsCodigo = os_codigo !== undefined ? os_codigo : oldRow.os_codigo;
+    const newOsNome = os_nome !== undefined ? os_nome : oldRow.os_nome;
+
+    await connection.query(
+      `UPDATE orcamentos 
+       SET numero = ?, cliente = ?, descricao = ?, valor = ?, status = ?, data_prevista_entrega = ?, percentual = ?, data_enviar = ?, data_fechamento = ?, os_codigo = ?, os_nome = ?
+       WHERE id = ?`,
+      [newNumero, newCliente, newDescricao, newValor, newStatus, newDataPrevista || null, parseFloat(newPercentual) || 0.00, updateDataEnviar, updateDataFechamento, newOsCodigo, newOsNome, id]
+    );
+
+    // REGISTRAR LOG de alterações
+    const nomeUsuario = usuario_nome || 'Sistema';
+    const changes = [];
+    if (oldRow.status !== newStatus) changes.push(`status: ${oldRow.status} → ${newStatus}`);
+    if (oldRow.numero !== newNumero) changes.push(`numero: ${oldRow.numero} → ${newNumero}`);
+    if (oldRow.cliente !== newCliente) changes.push(`cliente: ${oldRow.cliente} → ${newCliente}`);
+    if (oldRow.descricao !== newDescricao) changes.push(`descricao: ${oldRow.descricao} → ${newDescricao}`);
+    if (Number(oldRow.valor) !== Number(newValor)) changes.push(`valor: ${oldRow.valor} → ${newValor}`);
+    if (Number(oldRow.percentual) !== Number(parseFloat(newPercentual) || 0)) changes.push(`percentual: ${oldRow.percentual} → ${parseFloat(newPercentual) || 0}`);
+    const prevEntrega = oldRow.data_prevista_entrega ? oldRow.data_prevista_entrega.toISOString().split('T')[0] : null;
+    const newPrevEntrega = newDataPrevista || null;
+    if (prevEntrega !== newPrevEntrega) changes.push(`data_prevista_entrega: ${prevEntrega || 'null'} → ${newPrevEntrega || 'null'}`);
+    const prevEnviar = oldRow.data_enviar ? oldRow.data_enviar.toISOString().split('T')[0] : null;
+    const newEnviar = updateDataEnviar || null;
+    if (prevEnviar !== newEnviar) changes.push(`data_enviar: ${prevEnviar || 'null'} → ${newEnviar || 'null'}`);
+    const prevFech = oldRow.data_fechamento ? oldRow.data_fechamento.toISOString().split('T')[0] : null;
+    const newFech = updateDataFechamento || null;
+    if (prevFech !== newFech) changes.push(`data_fechamento: ${prevFech || 'null'} → ${newFech || 'null'}`);
+
+    const hasIntent = status !== undefined || numero !== undefined || cliente !== undefined || descricao !== undefined || valor !== undefined || percentual !== undefined || data_prevista_entrega !== undefined || data_enviar !== undefined || data_fechamento !== undefined;
+
+    if (changes.length > 0) {
+      await connection.query(
+        `INSERT INTO orcamento_logs (orcamento_id, status_anterior, status_novo, usuario_nome, observacao)
+         VALUES (?, ?, ?, ?, ?)`,
+        [id, oldStatus, newStatus, nomeUsuario, `Alterações: ${changes.join('; ')}`]
+      );
+      console.log(`📝 Log registrado: Orçamento ${id} (${nomeUsuario})`);
+    } else if (hasIntent) {
+      await connection.query(
+        `INSERT INTO orcamento_logs (orcamento_id, status_anterior, status_novo, usuario_nome, observacao)
+         VALUES (?, ?, ?, ?, ?)`,
+        [id, oldStatus, newStatus, nomeUsuario, 'Alteração registrada (sem mudanças detectadas)']
+      );
+    }
+
+
+    await connection.end();
+    
+    res.json({
+      id: parseInt(id),
+      numero: newNumero,
+      cliente: newCliente,
+      descricao: newDescricao,
+      valor: newValor,
+      status: newStatus,
+      data_prevista_entrega: newDataPrevista,
+      percentual: parseFloat(newPercentual) || 0.00,
+      data_enviar: updateDataEnviar,
+      data_fechamento: updateDataFechamento,
+    });
+  } catch (error) {
+    console.error('❌ Erro ao atualizar orçamento:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// DELETE - Deletar orçamento
+app.delete('/api/orcamentos/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const connection = await mysql.createConnection(dbConfig);
+
+    const [result] = await connection.query(
+      'DELETE FROM orcamentos WHERE id = ?',
+      [id]
+    );
+
+    await connection.end();
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Orçamento não encontrado' });
+    }
+
+    res.json({ message: 'Orçamento deletado com sucesso' });
+  } catch (error) {
+    console.error('❌ Erro ao deletar orçamento:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ==================== FIM APIs ORÇAMENTOS ====================
+
+// GET - Resumo de orçamentos por mês (% fechado)
+app.get('/api/orcamentos-resumo', async (req, res) => {
+  try {
+    const connection = await mysql.createConnection(dbConfig);
+    const anoAtual = new Date().getFullYear();
+    
+    // Gerar array de 12 meses do ano atual
+    const meses = [];
+    for (let i = 1; i <= 12; i++) {
+      meses.push(`${anoAtual}-${String(i).padStart(2, '0')}`);
+    }
+
+    console.log('📊 Calculando estatísticas para:', anoAtual);
+    
+    // Calcular as 3 métricas para cada mês
+    const resumoMeses = await Promise.all(meses.map(async (mes) => {
+      const [ano, mesNum] = mes.split('-');
+      
+      // 1. Orçamentos Recebidos (SUM percentual por data_criacao)
+      const [recebidos] = await connection.query(`
+        SELECT COALESCE(SUM(percentual), 0) as total
+        FROM orcamentos
+        WHERE YEAR(data_criacao) = ? AND MONTH(data_criacao) = ?
+      `, [parseInt(ano), parseInt(mesNum)]);
+
+      // 2. Orçamentos Enviados (SUM percentual por data_enviar, status = enviado)
+      const [enviados] = await connection.query(`
+        SELECT COALESCE(SUM(percentual), 0) as total
+        FROM orcamentos
+        WHERE YEAR(data_enviar) = ? AND MONTH(data_enviar) = ? AND status IN ('enviado', 'aceito', 'finalizado', 'recusado')
+      `, [parseInt(ano), parseInt(mesNum)]);
+
+      // 3. Orçamentos Fechado (SUM percentual por data_fechamento, status = finalizado)
+      const [fechado] = await connection.query(`
+        SELECT COALESCE(SUM(percentual), 0) as total
+        FROM orcamentos
+        WHERE YEAR(data_fechamento) = ? AND MONTH(data_fechamento) = ? AND status = 'finalizado'
+      `, [parseInt(ano), parseInt(mesNum)]);
+
+      return {
+        mes: mes,
+        orcamentos_recebidos: parseFloat(recebidos[0].total) || 0,
+        orcamentos_enviados: parseFloat(enviados[0].total) || 0,
+        orcamentos_fechado: parseFloat(fechado[0].total) || 0
+      };
+    }));
+
+    await connection.end();
+    
+    console.log('✅ Estatísticas calculadas com sucesso');
+    console.log(`📊 Total de meses retornados: ${resumoMeses.length}`);
+    console.log('📊 Meses:', resumoMeses.map(m => m.mes).join(', '));
+    res.json(resumoMeses);
+  } catch (error) {
+    console.error('❌ Erro ao calcular resumo:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ==================== COMENTÁRIOS DE ORÇAMENTOS ====================
+
+// GET - Buscar comentários de um orçamento
+app.get('/api/orcamentos/:id/comentarios', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const connection = await mysql.createConnection(dbConfig);
+    
+    const [comentarios] = await connection.query(`
+      SELECT id, orcamento_id, usuario_nome, comentario, data_criacao
+      FROM orcamento_comentarios
+      WHERE orcamento_id = ?
+      ORDER BY data_criacao ASC
+    `, [id]);
+    
+    await connection.end();
+    res.json(comentarios);
+  } catch (error) {
+    console.error('❌ Erro ao buscar comentários:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// POST - Adicionar comentário a um orçamento
+app.post('/api/orcamentos/:id/comentarios', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { usuario_nome, comentario } = req.body;
+    
+    if (!usuario_nome || !comentario) {
+      return res.status(400).json({ error: 'Usuario e comentário são obrigatórios' });
+    }
+    
+    const connection = await mysql.createConnection(dbConfig);
+    
+    const [result] = await connection.query(`
+      INSERT INTO orcamento_comentarios (orcamento_id, usuario_nome, comentario)
+      VALUES (?, ?, ?)
+    `, [id, usuario_nome, comentario]);
+
+    // Registrar comentário no log (usando status atual)
+    const [orcamentoAtual] = await connection.query(`
+      SELECT status FROM orcamentos WHERE id = ?
+    `, [id]);
+    const statusAtual = orcamentoAtual.length > 0 ? orcamentoAtual[0].status : null;
+
+    await connection.query(`
+      INSERT INTO orcamento_logs (orcamento_id, status_anterior, status_novo, usuario_nome, observacao)
+      VALUES (?, ?, ?, ?, ?)
+    `, [id, statusAtual, statusAtual, usuario_nome, `Comentário: ${comentario}`]);
+    
+    // Buscar o comentário recém-criado
+    const [novoComentario] = await connection.query(`
+      SELECT id, orcamento_id, usuario_nome, comentario, data_criacao
+      FROM orcamento_comentarios
+      WHERE id = ?
+    `, [result.insertId]);
+    
+    await connection.end();
+    
+    console.log(`💬 Comentário adicionado ao orçamento ${id} por ${usuario_nome}`);
+    res.status(201).json(novoComentario[0]);
+  } catch (error) {
+    console.error('❌ Erro ao adicionar comentário:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// DELETE - Remover comentário
+app.delete('/api/orcamentos/:orcamentoId/comentarios/:comentarioId', async (req, res) => {
+  try {
+    const { comentarioId } = req.params;
+    const connection = await mysql.createConnection(dbConfig);
+    
+    await connection.query(`
+      DELETE FROM orcamento_comentarios WHERE id = ?
+    `, [comentarioId]);
+    
+    await connection.end();
+    console.log(`🗑️ Comentário ${comentarioId} removido`);
+    res.json({ message: 'Comentário removido com sucesso' });
+  } catch (error) {
+    console.error('❌ Erro ao remover comentário:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ==================== LOGS DE ORÇAMENTOS ====================
+
+// GET - Buscar logs de um orçamento
+app.get('/api/orcamentos/:id/logs', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const connection = await mysql.createConnection(dbConfig);
+
+    const [logs] = await connection.query(`
+      SELECT id, orcamento_id, status_anterior, status_novo, usuario_nome, observacao, data_criacao
+      FROM orcamento_logs
+      WHERE orcamento_id = ?
+      ORDER BY data_criacao DESC
+    `, [id]);
+
+    await connection.end();
+    console.log(`📊 ${logs.length} logs encontrados para orçamento ${id}`);
+    res.json(logs);
+  } catch (error) {
+    console.error('❌ Erro ao buscar logs:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // 404 handler (DEVE SER A ÚLTIMA ROTA!)
 app.use((req, res) => {
   res.status(404).json({ error: 'Rota não encontrada' });
 });
 
-// ==================== FIM METAS MENSAIS ====================
+// ==================== FIM COMENTÁRIOS ====================
 
 
 async function startServer() {
   const dbConnected = await testConnection();
   
   if (!dbConnected) {
-    console.error('❌ Não foi possível conectar ao banco de dados. Encerrando...');
+    console.error('[ERROR] Não foi possível conectar ao banco de dados. Encerrando...');
     process.exit(1);
   }
 
   // Escutar em 0.0.0.0 para aceitar conexões de qualquer interface (localhost, IP local, etc)
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`
-╔════════════════════════════════════════════════════════════════╗
-║           🚀 Amparo Service Backend - Servidor Ativo          ║
-╚════════════════════════════════════════════════════════════════╝
+[SERVIDOR] Amparo Service Backend - ATIVO
 
-📡 ACESSO LOCAL (Sua Máquina):
+[LOCAL] ACESSO LOCAL (Sua Máquina):
    http://localhost:${PORT}
 
-🌐 ACESSO VIA REDE (Outros Usuários):
+[REDE] ACESSO VIA REDE (Outros Usuários):
    http://${LOCAL_IP}:${PORT}
 
-📊 Banco de Dados: ${dbConfig.database}
-👤 Usuário: ${dbConfig.user}
-🖥️  Host: ${dbConfig.host}:${dbConfig.port}
+[DB] Banco de Dados: ${dbConfig.database}
+[USER] Usuário: ${dbConfig.user}
+[HOST] Host: ${dbConfig.host}:${dbConfig.port}
 
-✅ Servidor pronto para receber requisições!
-✅ Compartilhe este IP com outros usuários: ${LOCAL_IP}
+[OK] Servidor pronto para receber requisições!
+[INFO] Compartilhe este IP com outros usuários: ${LOCAL_IP}
     `);
   });
 }
 
 startServer().catch(error => {
-  console.error('Erro fatal ao iniciar servidor:', error);
+  console.error('[FATAL] Erro ao iniciar servidor:', error.message);
+  console.error(error.stack);
+  process.exit(1);
+});
+
+// Handlers para erros não capturados
+process.on('uncaughtException', (error) => {
+  console.error('[UNCAUGHT] Exceção não capturada:', error.message);
+  console.error(error.stack);
+  process.exit(1);
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('[REJECTION] Promessa rejeitada:', reason);
   process.exit(1);
 });
 

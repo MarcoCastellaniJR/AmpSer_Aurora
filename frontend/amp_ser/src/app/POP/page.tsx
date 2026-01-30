@@ -51,8 +51,31 @@ const parseResponseSafe = async (res: Response) => {
   }
 };
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_BASE || "http://localhost:5000").replace(/\/$/, "");
-const apiUrl = (path: string) => `${API_BASE}${path}`;
+const resolveApiBase = () => {
+  const envBase = process.env.NEXT_PUBLIC_API_BASE;
+  if (envBase && !/localhost|127\.0\.0\.1/.test(envBase)) {
+    return envBase.replace(/\/$/, "");
+  }
+  if (typeof window !== "undefined") {
+    const proto = window.location.protocol || "http:";
+    const host = window.location.hostname || "localhost";
+    // Assume backend on port 5000 at same host; avoids per-device config
+    return `${proto}//${host}:5000`;
+  }
+  return "http://localhost:5000";
+};
+
+const API_BASE = resolveApiBase();
+const apiUrl = (path: string) => `${resolveApiBase()}${path}`;
+
+// Mobile-first responsive styles
+const mobileStyles = {
+  container: {
+    '@media (max-width: 768px)': {
+      padding: '12px',
+    }
+  }
+};
 
 export default function POPPage() {
   const router = useRouter();
@@ -72,9 +95,10 @@ export default function POPPage() {
 
   const [newPartName, setNewPartName] = useState("");
   const [newPartDesc, setNewPartDesc] = useState("");
-  const [newPartFields, setNewPartFields] = useState<Array<{ chave: string; valor: string }>>([]);
+  const [newPartFields, setNewPartFields] = useState<Array<{ chave: string; valor: string; descricao: string }>>([]);
   const [newFieldKey, setNewFieldKey] = useState("");
   const [newFieldValue, setNewFieldValue] = useState("");
+  const [newFieldDesc, setNewFieldDesc] = useState("");
   const [newPartPhoto, setNewPartPhoto] = useState<File | null>(null);
   const [newPartPhotoDesc, setNewPartPhotoDesc] = useState("");
   const [creatingPart, setCreatingPart] = useState(false);
@@ -87,6 +111,8 @@ export default function POPPage() {
   useEffect(() => {
     loadContainers();
   }, []);
+
+  // API base resolves automatically to current host:5000 when env is localhost
 
   useEffect(() => {
     if (selectedContainerId) {
@@ -194,9 +220,15 @@ export default function POPPage() {
 
   const addFieldToNewPart = () => {
     if (!newFieldKey.trim()) return alert("Nome do campo é obrigatório");
-    setNewPartFields([...newPartFields, { chave: newFieldKey, valor: newFieldValue }]);
+    if (newFieldKey.trim().endsWith("_status") || newFieldKey.trim().endsWith("_descricao")) {
+      alert("O nome não pode terminar com _status ou _descricao");
+      return;
+    }
+    if (!newFieldDesc.trim()) return alert("Descrição do campo é obrigatória");
+    setNewPartFields([...newPartFields, { chave: newFieldKey, valor: newFieldValue, descricao: newFieldDesc }]);
     setNewFieldKey("");
     setNewFieldValue("");
+    setNewFieldDesc("");
   };
 
   const removeFieldFromNewPart = (idx: number) => {
@@ -208,7 +240,12 @@ export default function POPPage() {
     if (!newPartName.trim()) return alert("Informe o nome da peça");
     setCreatingPart(true);
     try {
-      const dados = newPartFields.reduce((acc, item) => ({ ...acc, [item.chave]: item.valor }), {} as Record<string, string>);
+      const dados = newPartFields.reduce((acc, item) => ({
+        ...acc,
+        [item.chave]: item.valor,
+        [`${item.chave}_descricao`]: item.descricao,
+        [`${item.chave}_pergunta`]: item.descricao,
+      }), {} as Record<string, string>);
       const r = await fetch(apiUrl("/api/pop/pecas"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -264,6 +301,26 @@ export default function POPPage() {
     }
 
     try {
+      // Validação: coletar perguntas vazias e avisar o usuário
+      const perguntasVazias: string[] = [];
+      for (const peca of pecas) {
+        const campos = Object.keys(peca.dados_json || {}).filter((k) => !k.endsWith("_status") && !k.endsWith("_descricao") && !k.endsWith("_pergunta"));
+        for (const campo of campos) {
+          const perguntaVal = (peca.dados_json || {})[`${campo}_pergunta`];
+          if (!perguntaVal || String(perguntaVal).trim().length === 0) {
+            perguntasVazias.push(`"${campo}" na peça "${peca.nome}"`);
+          }
+        }
+      }
+
+      // Se há perguntas vazias, avisar mas permitir continuar
+      if (perguntasVazias.length > 0) {
+        const msg = `⚠️ As seguintes perguntas não estão preenchidas:\n\n${perguntasVazias.join("\n")}\n\nDeseja exportar o PDF mesmo assim?`;
+        if (!confirm(msg)) {
+          return;
+        }
+      }
+
       const dadosExportacao = {
         pop_id: selectedContainer.id,
         pop_nome: selectedContainer.nome,
@@ -319,43 +376,89 @@ export default function POPPage() {
 
   return (
     <div style={{ padding: 0, background: "#0d1117", color: "#f5f5f5", minHeight: "100vh", fontFamily: "Poppins, Segoe UI, sans-serif" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "20px", background: "#0d1117", borderBottom: `1px solid ${accent}44` }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <button onClick={() => router.back()} style={{ color: accent, fontWeight: 700, padding: "8px 14px", border: `2px solid ${accent}`, borderRadius: 10, background: "transparent", cursor: "pointer", fontSize: 14 }}>
+      <style>{`
+        @media (max-width: 768px) {
+          .pop-main-grid {
+            grid-template-columns: 1fr !important;
+          }
+          .pop-aside {
+            order: -1;
+          }
+          .pop-header-grid {
+            grid-template-columns: 1fr !important;
+          }
+          .pop-button-grid {
+            grid-template-columns: 1fr !important;
+          }
+          .pop-field-grid {
+            grid-template-columns: 1fr !important;
+          }
+          .pop-dynamic-fields {
+            grid-template-columns: 1fr !important;
+          }
+          .pop-field-inputs {
+            grid-template-columns: 1fr !important;
+          }
+          .pop-field-item {
+            grid-template-columns: 1fr !important;
+          }
+          .pop-field-item-buttons {
+            grid-template-columns: 1fr !important;
+          }
+          .pop-status-grid {
+            grid-template-columns: 1fr !important;
+          }
+          .pop-photo-grid {
+            grid-template-columns: 1fr !important;
+          }
+          .pop-photos-upload {
+            grid-template-columns: 1fr !important;
+          }
+          .pop-fotos-container {
+            grid-template-columns: 1fr !important;
+          }
+        }
+        @media (max-width: 480px) {
+          body { font-size: 12px; }
+        }
+      `}</style>
+      <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", alignItems: "stretch", padding: "12px", background: "#0d1117", borderBottom: `1px solid ${accent}44`, gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          <button onClick={() => router.back()} style={{ color: accent, fontWeight: 700, padding: "8px 10px", border: `2px solid ${accent}`, borderRadius: 8, background: "transparent", cursor: "pointer", fontSize: "12px", minHeight: "44px" }}>
             Voltar
           </button>
-          <h1 style={{ margin: 0, color: accent }}>📋 POP - Ponto de Operação</h1>
+          <h1 style={{ margin: 0, color: accent, fontSize: "clamp(14px, 4vw, 22px)" }}>📋 POP</h1>
         </div>
-        <div style={{ display: "flex", gap: 10 }}>
-          <button onClick={handleExportPDF} style={{ padding: "10px 14px", background: "#f0c22b", color: "#0d1117", fontWeight: 700, border: "none", borderRadius: 10, cursor: "pointer" }}>
-            📥 Exportar PDF
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          <button onClick={handleExportPDF} style={{ padding: "10px 8px", background: "#f0c22b", color: "#0d1117", fontWeight: 700, border: "none", borderRadius: 8, cursor: "pointer", fontSize: "12px", minHeight: "44px" }}>
+            📥 PDF
           </button>
-          <button onClick={handleExport} style={{ padding: "10px 14px", background: "#1abc9c", color: "#0d1117", fontWeight: 700, border: "none", borderRadius: 10, cursor: "pointer" }}>
+          <button onClick={handleExport} style={{ padding: "10px 8px", background: "#1abc9c", color: "#0d1117", fontWeight: 700, border: "none", borderRadius: 8, cursor: "pointer", fontSize: "12px", minHeight: "44px" }}>
             🖨️ Imprimir
           </button>
         </div>
       </div>
 
-      <div style={{ padding: "20px" }}>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 320px", gap: 16 }}>
-        <div style={{ background: "#111827", border: `1px solid ${accent}33`, borderRadius: 12, padding: 16 }}>
+      <div style={{ padding: "12px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 280px", gap: 12 }} className="pop-main-grid">
+        <div style={{ background: "#111827", border: `1px solid ${accent}33`, borderRadius: 12, padding: 12 }}>
           {selectedContainer ? (
             <>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+              <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", alignItems: "stretch", marginBottom: 12, gap: 12 }}>
                 <div>
                   <div style={{ fontSize: 12, color: "#9ca3af", textTransform: "uppercase" }}>POP selecionada</div>
                   <div style={{ fontSize: 22, fontWeight: 800, color: accent }}>{selectedContainer.nome}</div>
                 </div>
-                <div style={{ padding: "6px 10px", background: "#1f2937", borderRadius: 8, border: `1px solid ${accent}33`, fontSize: 12 }}>
+                <div style={{ padding: "6px 10px", background: "#1f2937", borderRadius: 8, border: `1px solid ${accent}33`, fontSize: 12, textAlign: "center" }}>
                   Status: {selectedContainer.status}
                 </div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 12 }}>
-                <input value={editContainerName} onChange={(e) => setEditContainerName(e.target.value)} placeholder="Nome da POP" style={{ padding: 10, borderRadius: 8, border: "1px solid #1f2937", background: "#0b0f15", color: "#f8fafc" }} />
-                <textarea value={editContainerDesc} onChange={(e) => setEditContainerDesc(e.target.value)} placeholder="Descrição / tarefa desta POP" style={{ padding: 10, borderRadius: 8, border: "1px solid #1f2937", background: "#0b0f15", color: "#f8fafc", minHeight: 46 }} />
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 12 }} className="pop-header-grid">
+                <input value={editContainerName} onChange={(e) => setEditContainerName(e.target.value)} placeholder="Nome da POP" style={{ padding: 10, borderRadius: 8, border: "1px solid #1f2937", background: "#0b0f15", color: "#f8fafc", minHeight: "44px", fontSize: "14px" }} />
+                <textarea value={editContainerDesc} onChange={(e) => setEditContainerDesc(e.target.value)} placeholder="Descrição / tarefa desta POP" style={{ padding: 10, borderRadius: 8, border: "1px solid #1f2937", background: "#0b0f15", color: "#f8fafc", minHeight: 60, fontSize: "14px" }} />
               </div>
-              <button onClick={updateContainer} style={{ padding: "10px 14px", background: accent, color: "#0d1117", fontWeight: 700, border: "none", borderRadius: 8, cursor: "pointer", marginBottom: 12 }}>
+              <button onClick={updateContainer} style={{ padding: "12px 14px", background: accent, color: "#0d1117", fontWeight: 700, border: "none", borderRadius: 8, cursor: "pointer", marginBottom: 12, minHeight: "44px", fontSize: "14px", width: "100%" }}>
                 💾 Salvar POP
               </button>
 
@@ -364,10 +467,11 @@ export default function POPPage() {
                 <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 8 }}>
                   <input value={newPartName} onChange={(e) => setNewPartName(e.target.value)} placeholder="Nome da peça" style={{ padding: 10, borderRadius: 8, border: "1px solid #1f2937", background: "#111827", color: "#f8fafc" }} />
                   <textarea value={newPartDesc} onChange={(e) => setNewPartDesc(e.target.value)} placeholder="Descrição da peça" style={{ padding: 10, borderRadius: 8, border: "1px solid #1f2937", background: "#111827", color: "#f8fafc", minHeight: 60 }} />
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 8, alignItems: "end" }}>
-                    <input value={newFieldKey} onChange={(e) => setNewFieldKey(e.target.value)} placeholder="Nome do campo (ex: interno)" style={{ padding: 10, borderRadius: 8, border: "1px solid #1f2937", background: "#111827", color: "#f8fafc" }} />
-                    <input value={newFieldValue} onChange={(e) => setNewFieldValue(e.target.value)} placeholder="Valor (ex: medida interna)" style={{ padding: 10, borderRadius: 8, border: "1px solid #1f2937", background: "#111827", color: "#f8fafc" }} />
-                    <button onClick={addFieldToNewPart} style={{ padding: "10px 12px", background: accent, color: "#0d1117", fontWeight: 700, border: "none", borderRadius: 8, cursor: "pointer" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr auto", gap: 6, alignItems: "end" }} className="pop-field-inputs">
+                    <input value={newFieldKey} onChange={(e) => setNewFieldKey(e.target.value)} placeholder="Nome do campo (ex: interno)" style={{ padding: 10, borderRadius: 8, border: "1px solid #1f2937", background: "#111827", color: "#f8fafc", minHeight: "44px", fontSize: "14px" }} />
+                    <input value={newFieldValue} onChange={(e) => setNewFieldValue(e.target.value)} placeholder="Valor (ex: medida interna)" style={{ padding: 10, borderRadius: 8, border: "1px solid #1f2937", background: "#111827", color: "#f8fafc", minHeight: "44px", fontSize: "14px" }} />
+                    <input value={newFieldDesc} onChange={(e) => setNewFieldDesc(e.target.value)} placeholder="Descrição do campo" style={{ padding: 10, borderRadius: 8, border: "1px solid #1f2937", background: "#111827", color: "#f8fafc", minHeight: "44px", fontSize: "14px" }} />
+                    <button onClick={addFieldToNewPart} style={{ padding: "10px 12px", background: accent, color: "#0d1117", fontWeight: 700, border: "none", borderRadius: 8, cursor: "pointer", minHeight: "44px", fontSize: "14px" }}>
                       ➕ Campo
                     </button>
                   </div>
@@ -392,7 +496,7 @@ export default function POPPage() {
                     </div>
                     <input value={newPartPhotoDesc} onChange={(e) => setNewPartPhotoDesc(e.target.value)} placeholder="Descrição da foto" style={{ padding: 10, borderRadius: 8, border: "1px solid #1f2937", background: "#111827", color: "#f8fafc" }} />
                   </div>
-                  <button onClick={createPart} disabled={creatingPart} style={{ padding: "12px 14px", background: accent, color: "#0d1117", fontWeight: 800, border: "none", borderRadius: 8, cursor: "pointer" }}>
+                  <button onClick={createPart} disabled={creatingPart} style={{ padding: "12px 14px", background: accent, color: "#0d1117", fontWeight: 800, border: "none", borderRadius: 8, cursor: "pointer", width: "100%", minHeight: "44px", fontSize: "14px" }}>
                     {creatingPart ? "Criando..." : "Adicionar peça nesta POP"}
                   </button>
                 </div>
@@ -417,32 +521,32 @@ export default function POPPage() {
           )}
         </div>
 
-        <aside style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ background: "#111827", borderRadius: 12, padding: 14, border: `1px solid ${accent}33` }}>
-            <div style={{ fontWeight: 700, marginBottom: 8, color: accent }}>Nova POP</div>
-            <input value={newContainerName} onChange={(e) => setNewContainerName(e.target.value)} placeholder="Nome da POP" style={{ width: "100%", padding: 10, marginBottom: 8, borderRadius: 8, border: "1px solid #1f2937", background: "#0b0f15", color: "#f8fafc" }} />
-            <textarea value={newContainerDesc} onChange={(e) => setNewContainerDesc(e.target.value)} placeholder="Descrição / tarefa" style={{ width: "100%", padding: 10, marginBottom: 8, borderRadius: 8, border: "1px solid #1f2937", background: "#0b0f15", color: "#f8fafc", minHeight: 60 }} />
-            <button onClick={createContainer} disabled={containerSaving} style={{ width: "100%", padding: 12, background: accent, color: "#0d1117", fontWeight: 800, border: "none", borderRadius: 8, cursor: "pointer" }}>
+        <aside style={{ display: "flex", flexDirection: "column", gap: 12 }} className="pop-aside">
+          <div style={{ background: "#111827", borderRadius: 12, padding: 12, border: `1px solid ${accent}33` }}>
+            <div style={{ fontWeight: 700, marginBottom: 8, color: accent, fontSize: "14px" }}>Nova POP</div>
+            <input value={newContainerName} onChange={(e) => setNewContainerName(e.target.value)} placeholder="Nome da POP" style={{ width: "100%", padding: 10, marginBottom: 8, borderRadius: 8, border: "1px solid #1f2937", background: "#0b0f15", color: "#f8fafc", minHeight: "44px", fontSize: "14px", boxSizing: "border-box" }} />
+            <textarea value={newContainerDesc} onChange={(e) => setNewContainerDesc(e.target.value)} placeholder="Descrição / tarefa" style={{ width: "100%", padding: 10, marginBottom: 8, borderRadius: 8, border: "1px solid #1f2937", background: "#0b0f15", color: "#f8fafc", minHeight: 60, fontSize: "14px", boxSizing: "border-box" }} />
+            <button onClick={createContainer} disabled={containerSaving} style={{ width: "100%", padding: 12, background: accent, color: "#0d1117", fontWeight: 800, border: "none", borderRadius: 8, cursor: "pointer", minHeight: "44px", fontSize: "14px" }}>
               {containerSaving ? "Salvando..." : "Criar POP"}
             </button>
           </div>
 
-          <div style={{ background: "#111827", borderRadius: 12, padding: 14, border: `1px solid ${accent}33`, flex: 1 }}>
-            <div style={{ fontWeight: 700, marginBottom: 8, color: accent }}>POPs existentes</div>
+          <div style={{ background: "#111827", borderRadius: 12, padding: 12, border: `1px solid ${accent}33`, flex: 1 }}>
+            <div style={{ fontWeight: 700, marginBottom: 8, color: accent, fontSize: "14px" }}>POPs existentes</div>
             {containers.length === 0 ? (
               <div style={{ color: "#9ca3af", fontSize: 13 }}>Nenhuma POP criada.</div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 8, height: "100%" }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
                   {containers.map((c) => (
-                    <button key={c.id} onClick={() => setSelectedContainerId(c.id)} style={{ textAlign: "left", padding: 12, borderRadius: 10, border: `1px solid ${selectedContainerId === c.id ? accent : "#1f2937"}`, background: selectedContainerId === c.id ? `${accent}22` : "#0b0f15", color: "#f8fafc", cursor: "pointer" }}>
+                    <button key={c.id} onClick={() => setSelectedContainerId(c.id)} style={{ textAlign: "left", padding: 12, borderRadius: 10, border: `1px solid ${selectedContainerId === c.id ? accent : "#1f2937"}`, background: selectedContainerId === c.id ? `${accent}22` : "#0b0f15", color: "#f8fafc", cursor: "pointer", minHeight: "44px", fontSize: "14px" }}>
                       <div style={{ fontWeight: 700 }}>{c.nome}</div>
                       {c.descricao_tarefa && <div style={{ fontSize: 12, color: "#9ca3af" }}>{c.descricao_tarefa}</div>}
                     </button>
                   ))}
                 </div>
                 {selectedContainerId && (
-                  <button onClick={() => setSelectedContainerId(null)} style={{ padding: 10, background: "#ef4444", color: "#fff", fontWeight: 700, border: "none", borderRadius: 8, cursor: "pointer", fontSize: 12 }}>
+                  <button onClick={() => setSelectedContainerId(null)} style={{ padding: 10, background: "#ef4444", color: "#fff", fontWeight: 700, border: "none", borderRadius: 8, cursor: "pointer", fontSize: 12, width: "100%", minHeight: "44px" }}>
                     Deselecionar POP
                   </button>
                 )}
@@ -465,13 +569,21 @@ function PecaCard({ peca, onChange }: { peca: PopPeca; onChange: () => void }) {
   const [dadosJSON, setDadosJSON] = useState<any>(parseDadosJson(peca.dados_json));
   const [fotaSelecionada, setFotaSelecionada] = useState<File | null>(null);
   const [descricaoFoto, setDescricaoFoto] = useState("");
+  const [renameInputs, setRenameInputs] = useState<Record<string, string>>({});
+  const [newCampoKey, setNewCampoKey] = useState("");
+  const [newCampoVal, setNewCampoVal] = useState("");
+  const [newCampoDesc, setNewCampoDesc] = useState("");
+  const [addingCampo, setAddingCampo] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   
   const [fotoCampoAssociações, setFotoCampoAssociações] = useState<Record<string, FotoCampoAssociacao[]>>({});
   const [campoSelecionado, setCampoSelecionado] = useState<string | null>(null);
-  const [statusSelecionado, setStatusSelecionado] = useState<"ok" | "analisar" | "recusado">("analisar");
+  const [statusSelecionado, setStatusSelecionado] = useState<"ok" | "analisar" | "recusado">("ok");
   
   // Estado para rastrear associações pendentes (foto => campo)
   const [fotosCamposPendentes, setFotosCamposPendentes] = useState<Record<number, string>>({});
+  // Estado para rastrear status de foto pendente
+  const [fotoStatusPendentes, setFotoStatusPendentes] = useState<Record<number, "ok" | "analisar" | "recusado">>({});
 
   const loadFotos = async () => {
     try {
@@ -486,7 +598,7 @@ function PecaCard({ peca, onChange }: { peca: PopPeca; onChange: () => void }) {
 
   const loadFotoCampoAssociações = async () => {
     try {
-      const camposDinamicos = Object.keys(dadosJSON).filter((k) => !k.endsWith("_status"));
+      const camposDinamicos = Object.keys(dadosJSON).filter((k) => !k.endsWith("_status") && !k.endsWith("_descricao") && !k.endsWith("_pergunta"));
       const asociações: Record<string, FotoCampoAssociacao[]> = {};
 
       for (const campo of camposDinamicos) {
@@ -528,6 +640,66 @@ function PecaCard({ peca, onChange }: { peca: PopPeca; onChange: () => void }) {
     }
   };
 
+  const iniciarRenomearCampo = (chave: string) => {
+    setRenameInputs((prev) => ({ ...prev, [chave]: chave }));
+  };
+
+  const cancelarRenomearCampo = (chave: string) => {
+    setRenameInputs((prev) => {
+      const novo = { ...prev };
+      delete novo[chave];
+      return novo;
+    });
+  };
+
+  const renomearCampoLocal = (oldKey: string, newKey: string) => {
+    const novosDados: Record<string, any> = { ...dadosJSON };
+    const valor = novosDados[oldKey];
+    const oldStatusKey = `${oldKey}_status`;
+    const statusVal = novosDados[oldStatusKey];
+    const oldDescKey = `${oldKey}_descricao`;
+    const descVal = novosDados[oldDescKey];
+    delete novosDados[oldKey];
+    delete novosDados[oldStatusKey];
+    delete novosDados[oldDescKey];
+    novosDados[newKey] = valor;
+    if (statusVal !== undefined) {
+      novosDados[`${newKey}_status`] = statusVal;
+    }
+    if (descVal !== undefined) {
+      novosDados[`${newKey}_descricao`] = descVal;
+    }
+    setDadosJSON(novosDados);
+  };
+
+  const confirmarRenomearCampo = async (oldKey: string) => {
+    const novoNome = (renameInputs[oldKey] || "").trim();
+    if (!novoNome) {
+      alert("Informe um novo nome para o campo");
+      return;
+    }
+    if (novoNome === oldKey) {
+      cancelarRenomearCampo(oldKey);
+      return;
+    }
+    if (novoNome.endsWith("_status")) {
+      alert("O nome do campo não pode terminar com _status");
+      return;
+    }
+    if (Object.keys(dadosJSON).some((k) => k === novoNome)) {
+      alert("Já existe um campo com esse nome");
+      return;
+    }
+    renomearCampoLocal(oldKey, novoNome);
+    setRenameInputs((prev) => {
+      const novo = { ...prev };
+      delete novo[oldKey];
+      return novo;
+    });
+    await atualizarDadosPeca();
+    alert(`Campo renomeado para "${novoNome}"`);
+  };
+
   const salvarCampoEspecifico = async (chave: string) => {
     const payload = {
       id: peca.id,
@@ -557,6 +729,58 @@ function PecaCard({ peca, onChange }: { peca: PopPeca; onChange: () => void }) {
     const novosDados = { ...dadosJSON };
     delete novosDados[chave];
     setDadosJSON(novosDados);
+  };
+
+  const adicionarCampo = async () => {
+    const chave = newCampoKey.trim();
+    if (!chave) {
+      alert("Nome do campo é obrigatório");
+      return;
+    }
+    if (chave.endsWith("_status") || chave.endsWith("_descricao")) {
+      alert("O nome do campo não pode terminar com _status ou _descricao");
+      return;
+    }
+    if (Object.prototype.hasOwnProperty.call(dadosJSON, chave)) {
+      alert("Já existe um campo com esse nome");
+      return;
+    }
+    if (!newCampoDesc.trim()) {
+      alert("Descrição do campo é obrigatória");
+      return;
+    }
+    const novosDados = { ...dadosJSON, [chave]: newCampoVal, [`${chave}_descricao`]: newCampoDesc } as Record<string, any>;
+    setAddingCampo(true);
+    try {
+      setDadosJSON(novosDados);
+      const payload = {
+        id: peca.id,
+        nome: nomePeca,
+        descricao: descricaoPeca,
+        dados_json: novosDados,
+        status: statusPeca,
+      };
+      const r = await fetch(apiUrl(`/api/pop/pecas`), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (r.ok) {
+        setNewCampoKey("");
+        setNewCampoVal("");
+        setNewCampoDesc("");
+        alert("Campo adicionado");
+        onChange();
+        await loadFotoCampoAssociações();
+      } else {
+        alert("Erro ao adicionar campo");
+      }
+    } catch (err) {
+      console.error("Erro ao adicionar campo:", err);
+      alert("Erro ao adicionar campo");
+    } finally {
+      setAddingCampo(false);
+    }
   };
 
   const uploadFoto = async () => {
@@ -603,6 +827,7 @@ function PecaCard({ peca, onChange }: { peca: PopPeca; onChange: () => void }) {
 
   const associarFotoACampo = async (fotoId: number, campoNome?: string) => {
     const campo = campoNome || campoSelecionado;
+    const status = fotoStatusPendentes[fotoId] || "ok";
     
     if (!campo) {
       alert("Selecione um campo");
@@ -610,7 +835,7 @@ function PecaCard({ peca, onChange }: { peca: PopPeca; onChange: () => void }) {
     }
 
     try {
-      console.log(`📤 Associando foto ${fotoId} ao campo: ${campo}`);
+      console.log(`📤 Associando foto ${fotoId} ao campo: ${campo} com status: ${status}`);
       
       const r = await fetch(apiUrl("/api/pop/fotos/campo"), {
         method: "POST",
@@ -619,7 +844,7 @@ function PecaCard({ peca, onChange }: { peca: PopPeca; onChange: () => void }) {
           fotoId,
           pecaId: peca.id,
           campoNome: campo,
-          statusCampo: statusSelecionado,
+          statusCampo: status,
         }),
       });
 
@@ -632,6 +857,12 @@ function PecaCard({ peca, onChange }: { peca: PopPeca; onChange: () => void }) {
         
         // Remover da lista de pendentes
         setFotosCamposPendentes((prev) => {
+          const novo = { ...prev };
+          delete novo[fotoId];
+          return novo;
+        });
+        
+        setFotoStatusPendentes((prev) => {
           const novo = { ...prev };
           delete novo[fotoId];
           return novo;
@@ -689,278 +920,368 @@ function PecaCard({ peca, onChange }: { peca: PopPeca; onChange: () => void }) {
       <div style={{ marginBottom: 12, paddingBottom: 10, borderBottom: "1px solid #1f2937" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
           <div>
-            <h2 style={{ margin: 0, color: "#f0c22b" }}>Parte: {peca.nome}</h2>
-            {peca.descricao && <p style={{ margin: "4px 0", color: "#9ca3af", fontSize: 13 }}>{peca.descricao}</p>}
+            <h2
+              onClick={() => setCollapsed((c) => !c)}
+              style={{ margin: 0, color: "#f0c22b", cursor: "pointer", userSelect: "none", fontSize: "clamp(14px, 4vw, 18px)" }}
+            >
+              {collapsed ? "▸" : "▾"} Parte: {peca.nome}
+            </h2>
+            {peca.descricao && <p style={{ margin: "4px 0", color: "#9ca3af", fontSize: 12 }}>{peca.descricao}</p>}
           </div>
-          <button onClick={excluirPeca} style={{ padding: "8px 12px", background: "#ef4444", color: "#fff", border: "none", borderRadius: 8, cursor: "pointer", fontWeight: 700 }}>
+          <button onClick={excluirPeca} style={{ padding: "8px 12px", background: "#ef4444", color: "#fff", border: "none", borderRadius: 8, cursor: "pointer", fontWeight: 700, minHeight: "44px", fontSize: "14px" }}>
             Excluir peça
           </button>
         </div>
       </div>
-
-      <div style={{ marginBottom: 16, padding: 12, background: "#0f172a", borderRadius: 8, border: "1px solid #1f2937" }}>
-        <h3 style={{ margin: "0 0 10px 0", color: "#f0c22b" }}>Dados da peça</h3>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 10 }}>
-          <input value={nomePeca} onChange={(e) => setNomePeca(e.target.value)} placeholder="Nome da peça" style={{ width: "100%", padding: "8px", border: "1px solid #1f2937", borderRadius: 6, boxSizing: "border-box", background: "#0b0f15", color: "#f8fafc" }} />
-          <select value={statusPeca} onChange={(e) => setStatusPeca(e.target.value)} style={{ width: "100%", padding: "8px", border: "1px solid #1f2937", borderRadius: 6, boxSizing: "border-box", background: "#0b0f15", color: "#f8fafc" }}>
-            {STATUS_PECA.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-          <textarea value={descricaoPeca} onChange={(e) => setDescricaoPeca(e.target.value)} placeholder="Descrição da peça" style={{ gridColumn: "1 / -1", width: "100%", padding: "8px", border: "1px solid #1f2937", borderRadius: 6, boxSizing: "border-box", minHeight: 60, background: "#0b0f15", color: "#f8fafc" }} />
-        </div>
-        <button onClick={atualizarDadosPeca} style={{ padding: "10px 12px", background: "#f0c22b", color: "#0d1117", fontWeight: 700, border: "none", borderRadius: 6, cursor: "pointer" }}>
-          Salvar dados
-        </button>
-      </div>
-
-      <div style={{ marginBottom: 16, padding: 12, background: "#0f172a", borderRadius: 8, border: "1px solid #1f2937" }}>
-        <h3 style={{ margin: "0 0 10px 0", color: "#f0c22b" }}>Campos dinâmicos</h3>
-        {Object.keys(dadosJSON)
-          .filter((k) => !k.endsWith("_status")).length === 0 ? (
-          <div style={{ padding: 12, background: "#0b0f15", borderRadius: 6, textAlign: "center", color: "#9ca3af", fontSize: 12 }}>
-            Nenhum dado customizado nesta peça.
+      {!collapsed && (
+        <>
+          <div style={{ marginBottom: 16, padding: 12, background: "#0f172a", borderRadius: 8, border: "1px solid #1f2937" }}>
+            <h3 style={{ margin: "0 0 10px 0", color: "#f0c22b" }}>Dados da peça</h3>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 10 }}>
+              <input value={nomePeca} onChange={(e) => setNomePeca(e.target.value)} placeholder="Nome da peça" style={{ width: "100%", padding: "8px", border: "1px solid #1f2937", borderRadius: 6, boxSizing: "border-box", background: "#0b0f15", color: "#f8fafc", minHeight: "44px", fontSize: "14px" }} />
+              <select value={statusPeca} onChange={(e) => setStatusPeca(e.target.value)} style={{ width: "100%", padding: "8px", border: "1px solid #1f2937", borderRadius: 6, boxSizing: "border-box", background: "#0b0f15", color: "#f8fafc", minHeight: "44px", fontSize: "14px" }}>
+                {STATUS_PECA.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+              <textarea value={descricaoPeca} onChange={(e) => setDescricaoPeca(e.target.value)} placeholder="Descrição da peça" style={{ gridColumn: "1 / -1", width: "100%", padding: "8px", border: "1px solid #1f2937", borderRadius: 6, boxSizing: "border-box", minHeight: 60, background: "#0b0f15", color: "#f8fafc", fontSize: "14px" }} />
+            </div>
+            <button onClick={atualizarDadosPeca} style={{ padding: "10px 12px", background: "#f0c22b", color: "#0d1117", fontWeight: 700, border: "none", borderRadius: 6, cursor: "pointer", width: "100%", minHeight: "44px", fontSize: "14px" }}>
+              Salvar dados
+            </button>
           </div>
-        ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 12 }}>
-            {Object.entries(dadosJSON)
-              .filter(([k]) => !k.endsWith("_status"))
-              .map(([chave, valor]: any) => {
-                const statusKey = `${chave}_status`;
-                const statusAtual = dadosJSON[statusKey] || "analisar";
-                const imagensCampo = fotoCampoAssociações[chave] || [];
 
-                return (
-                  <div key={chave} style={{ padding: 12, background: "#0b0f15", border: `1px solid ${accent}55`, borderRadius: 8, display: "grid", gridTemplateColumns: "1fr", gap: 10 }}>
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr auto auto", gap: 10, alignItems: "center" }}>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: "#f0c22b" }}>{chave}</div>
-                      <button onClick={() => salvarCampoEspecifico(chave)} style={{ padding: "6px 12px", background: accent, color: "#0d1117", border: "none", borderRadius: 6, cursor: "pointer", fontWeight: 700, fontSize: 12 }}>
-                        💾 Salvar
-                      </button>
-                      <button onClick={() => removerDado(chave)} style={{ padding: "6px 8px", background: "#ef4444", color: "white", border: "none", borderRadius: 6, cursor: "pointer", fontWeight: 700, fontSize: 12 }}>
-                        Remover
-                      </button>
-                    </div>
+          <div style={{ marginBottom: 16, padding: 12, background: "#0f172a", borderRadius: 8, border: "1px solid #1f2937" }}>
+            <h3 style={{ margin: "0 0 10px 0", color: "#f0c22b" }}>Campos dinâmicos</h3>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr auto", gap: 6, alignItems: "end", marginBottom: 10 }} className="pop-field-inputs">
+              <input
+                value={newCampoKey}
+                onChange={(e) => setNewCampoKey(e.target.value)}
+                placeholder="Nome do novo campo"
+                style={{ padding: 10, border: "1px solid #1f2937", borderRadius: 6, background: "#111827", color: "#f8fafc", minHeight: "44px", fontSize: "14px" }}
+              />
+              <input
+                value={newCampoVal}
+                onChange={(e) => setNewCampoVal(e.target.value)}
+                placeholder="Valor do novo campo"
+                style={{ padding: 10, border: "1px solid #1f2937", borderRadius: 6, background: "#111827", color: "#f8fafc", minHeight: "44px", fontSize: "14px" }}
+              />
+              <input
+                value={newCampoDesc}
+                onChange={(e) => setNewCampoDesc(e.target.value)}
+                placeholder="Descrição do novo campo"
+                style={{ padding: 10, border: "1px solid #1f2937", borderRadius: 6, background: "#111827", color: "#f8fafc", minHeight: "44px", fontSize: "14px" }}
+              />
+              <button onClick={adicionarCampo} disabled={addingCampo} style={{ padding: "10px 12px", background: accent, color: "#0d1117", border: "none", borderRadius: 6, cursor: "pointer", fontWeight: 700, minHeight: "44px", fontSize: "14px" }}>
+                {addingCampo ? "Adicionando..." : "➕ Adicionar campo"}
+              </button>
+            </div>
+            {Object.keys(dadosJSON)
+              .filter((k) => !k.endsWith("_status") && !k.endsWith("_descricao") && !k.endsWith("_pergunta")).length === 0 ? (
+              <div style={{ padding: 12, background: "#0b0f15", borderRadius: 6, textAlign: "center", color: "#9ca3af", fontSize: 12 }}>
+                Nenhum dado customizado nesta peça.
+              </div>
+            ) : (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 12 }}>
+                {Object.entries(dadosJSON)
+                  .filter(([k]) => !k.endsWith("_status") && !k.endsWith("_descricao") && !k.endsWith("_pergunta"))
+                  .map(([chave, valor]: any) => {
+                    const statusKey = `${chave}_status`;
+                    const statusAtual = (dadosJSON[statusKey] as "sim" | "nao" | undefined);
+                    const descKey = `${chave}_descricao`;
+                    const descricaoAtual = dadosJSON[descKey] || "";
+                    const perguntaKey = `${chave}_pergunta`;
+                    const perguntaAtual = dadosJSON[perguntaKey] || "";
+                    const imagensCampo = fotoCampoAssociações[chave] || [];
 
-                    <input value={valor ?? ""} onChange={(e) => setDadosJSON({ ...dadosJSON, [chave]: e.target.value })} placeholder="Preencha o valor" style={{ padding: "10px", border: "1px solid #1f2937", borderRadius: 6, background: "#111827", color: "#f8fafc", width: "100%", boxSizing: "border-box" }} />
-
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, paddingTop: 8, borderTop: "1px solid #1f2937" }}>
-                      {["ok", "analisar", "recusado"].map((status) => {
-                        const borderColor = status === "ok" ? "#27ae60" : status === "analisar" ? "#f0c22b" : "#ef4444";
-                        return (
-                          <label key={status} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", padding: "8px", background: "#0f172a", borderRadius: 6, border: `2px solid ${borderColor}`, transition: "all 0.2s", opacity: statusAtual === status ? 1 : 0.5 }}>
-                            <input type="radio" name={`status_${chave}`} value={status} checked={statusAtual === status} onChange={(e) => setDadosJSON({ ...dadosJSON, [statusKey]: e.target.value })} style={{ cursor: "pointer", width: 16, height: 16 }} />
-                            <span style={{ fontSize: 12, fontWeight: 600, color: borderColor, textTransform: "capitalize" }}>
-                              {status === "ok" ? "OK" : status === "analisar" ? "Analisar" : "Recusado"}
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </div>
-
-                    {imagensCampo.length > 0 && (
-                      <div style={{ marginTop: 12, padding: 8, background: "#111827", borderRadius: 6, border: `1px solid ${accent}33` }}>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: accent, marginBottom: 8 }}>
-                          📷 Imagens de referência:
+                    return (
+                      <div key={chave} style={{ padding: 12, background: "#0b0f15", border: `1px solid ${accent}55`, borderRadius: 8, display: "grid", gridTemplateColumns: "1fr", gap: 10 }}>
+<div style={{ display: "grid", gridTemplateColumns: "1fr auto auto auto", gap: 6, alignItems: "center" }} className="pop-field-item-buttons">
+                        <div style={{ fontSize: 13, fontWeight: 700, color: "#f0c22b" }}>{chave}</div>
+                        <button onClick={() => salvarCampoEspecifico(chave)} style={{ padding: "6px 12px", background: accent, color: "#0d1117", border: "none", borderRadius: 6, cursor: "pointer", fontWeight: 700, fontSize: 12, minHeight: "40px" }}>
+                          💾 Salvar
+                        </button>
+                        <button onClick={() => (renameInputs[chave] === undefined ? iniciarRenomearCampo(chave) : cancelarRenomearCampo(chave))} style={{ padding: "6px 10px", background: "#3b82f6", color: "#0d1117", border: "none", borderRadius: 6, cursor: "pointer", fontWeight: 700, fontSize: 12, minHeight: "40px" }}>
+                          ✎ Renomear
+                        </button>
+                        <button onClick={() => removerDado(chave)} style={{ padding: "6px 8px", background: "#ef4444", color: "white", border: "none", borderRadius: 6, cursor: "pointer", fontWeight: 700, fontSize: 12, minHeight: "40px" }}>
+                            Remover
+                          </button>
                         </div>
-                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(80px, 1fr))", gap: 6 }}>
-                          {imagensCampo.map((img: any, idx: number) => {
-                            const imgStatusColor = img.status_campo === "ok" ? "#27ae60" : img.status_campo === "analisar" ? "#f0c22b" : "#ef4444";
+
+                        {renameInputs[chave] !== undefined && (
+                          <div style={{ display: "grid", gridTemplateColumns: "1fr auto auto", gap: 8, alignItems: "center" }} className="pop-field-item">
+                            <input
+                              value={renameInputs[chave]}
+                              onChange={(e) => setRenameInputs((prev) => ({ ...prev, [chave]: e.target.value }))}
+                              placeholder="Novo nome do campo"
+                              style={{ padding: 10, border: "1px solid #1f2937", borderRadius: 6, background: "#111827", color: "#f8fafc" }}
+                            />
+                            <button onClick={() => confirmarRenomearCampo(chave)} style={{ padding: "6px 10px", background: accent, color: "#0d1117", border: "none", borderRadius: 6, cursor: "pointer", fontWeight: 700, fontSize: 12 }}>
+                              Salvar nome
+                            </button>
+                            <button onClick={() => cancelarRenomearCampo(chave)} style={{ padding: "6px 10px", background: "#6b7280", color: "#0d1117", border: "none", borderRadius: 6, cursor: "pointer", fontWeight: 700, fontSize: 12 }}>
+                              Cancelar
+                            </button>
+                          </div>
+                        )}
+
+                        <input value={valor ?? ""} onChange={(e) => setDadosJSON({ ...dadosJSON, [chave]: e.target.value })} placeholder="Preencha o valor" style={{ padding: "10px", border: "1px solid #1f2937", borderRadius: 6, background: "#111827", color: "#f8fafc", width: "100%", boxSizing: "border-box", minHeight: "44px", fontSize: "14px" }} />
+
+                        <textarea value={descricaoAtual ?? ""} onChange={(e) => setDadosJSON({ ...dadosJSON, [descKey]: e.target.value })} placeholder="Descrição do campo (o que será verificado)" style={{ padding: "10px", border: "1px solid #1f2937", borderRadius: 6, background: "#111827", color: "#f8fafc", width: "100%", boxSizing: "border-box", minHeight: 60, fontSize: "14px" }} />
+
+                        <input
+                          value={perguntaAtual ?? ""}
+                          onChange={(e) => setDadosJSON({ ...dadosJSON, [perguntaKey]: e.target.value })}
+                          placeholder="Pergunta (obrigatória para PDF)"
+                          style={{ padding: "10px", border: "1px solid #1f2937", borderRadius: 6, background: "#0f172a", color: "#f8fafc", width: "100%", boxSizing: "border-box", minHeight: "44px", fontSize: "14px" }}
+                        />
+
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10, paddingTop: 8, borderTop: "1px solid #1f2937" }} className="pop-status-grid">
+                          {["sim", "nao"].map((status) => {
+                            const labelText = status === "sim" ? "Sim" : "Não";
+                            const isSelected = statusAtual === status;
                             return (
-                              <div key={idx} style={{ position: "relative", border: `2px solid ${imgStatusColor}`, borderRadius: 4, overflow: "hidden", background: "#0b0f15" }}>
-                                <img src={img.url?.startsWith("http") ? img.url : `${API_BASE}${img.url || ""}`} alt={`${chave}-${img.status_campo}`} style={{ width: "100%", height: 80, objectFit: "cover" }} />
-                                <div style={{ position: "absolute", top: 0, right: 0, background: "rgba(0,0,0,0.8)", padding: "2px 4px", fontSize: 10, color: imgStatusColor, fontWeight: 700, borderRadius: "0 0 0 4px" }}>
-                                  {img.status_campo === "ok" ? "✓" : img.status_campo === "analisar" ? "?" : "✕"}
-                                </div>
-                                <button onClick={() => removerAssociação(img.id)} style={{ position: "absolute", bottom: 0, right: 0, background: "#ef4444", border: "none", color: "#fff", cursor: "pointer", padding: "2px 4px", fontSize: 9, fontWeight: 700, borderRadius: "4px 0 0 0" }}>
-                                  ✕
-                                </button>
-                              </div>
+                              <label key={status} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer", padding: "10px", background: "#0f172a", borderRadius: 6, border: `2px solid ${isSelected ? "#f0c22b" : "#cbd5e1"}`, transition: "all 0.2s", opacity: isSelected ? 1 : 0.5, textAlign: "center" }}>
+                                <input type="radio" name={`status_${chave}`} value={status} checked={statusAtual === status} onChange={(e) => setDadosJSON({ ...dadosJSON, [statusKey]: e.target.value })} style={{ cursor: "pointer", width: 16, height: 16 }} />
+                                <span style={{ fontSize: 14, fontWeight: 800, color: "#f8fafc", textTransform: "capitalize", textAlign: "center" }}>
+                                  {labelText}
+                                </span>
+                              </label>
                             );
                           })}
                         </div>
+
+                        {imagensCampo.length > 0 && (
+                          <div style={{ marginTop: 12, padding: 8, background: "#111827", borderRadius: 6, border: `1px solid ${accent}33` }}>
+                            <div style={{ fontSize: 11, fontWeight: 700, color: accent, marginBottom: 8 }}>
+                              📷 Imagens de referência:
+                            </div>
+                            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(80px, 1fr))", gap: 6 }}>
+                              {imagensCampo.map((img: any, idx: number) => {
+                                const imgStatusColor = img.status_campo === "ok" ? "#27ae60" : img.status_campo === "analisar" ? "#f0c22b" : "#ef4444";
+                                return (
+                                  <div key={idx} style={{ position: "relative", border: `2px solid ${imgStatusColor}`, borderRadius: 4, overflow: "hidden", background: "#0b0f15" }}>
+                                    <img src={img.url?.startsWith("http") ? img.url : `${API_BASE}${img.url || ""}`} alt={`${chave}-${img.status_campo}`} style={{ width: "100%", height: 80, objectFit: "cover" }} />
+                                    <div style={{ position: "absolute", top: 0, right: 0, background: "rgba(0,0,0,0.8)", padding: "2px 4px", fontSize: 10, color: imgStatusColor, fontWeight: 700, borderRadius: "0 0 0 4px" }}>
+                                      {img.status_campo === "ok" ? "✓" : img.status_campo === "analisar" ? "?" : "✕"}
+                                    </div>
+                                    <button onClick={() => removerAssociação(img.id)} style={{ position: "absolute", bottom: 0, right: 0, background: "#ef4444", border: "none", color: "#fff", cursor: "pointer", padding: "2px 4px", fontSize: 9, fontWeight: 700, borderRadius: "4px 0 0 0" }}>
+                                      ✕
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-          </div>
-        )}
-        <div style={{ marginTop: 10, fontSize: 12, color: "#9ca3af" }}>
-          * Defina campos na criação, preencha valores e selecione status (OK, Analisar, Recusado).
-        </div>
-      </div>
-
-      <div style={{ padding: 12, background: "#0f172a", borderRadius: 8, border: "1px solid #1f2937" }}>
-        <h3 style={{ margin: "0 0 10px 0", color: "#f0c22b" }}>Fotos & Associações</h3>
-
-        <div style={{ marginBottom: 16 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: accent, marginBottom: 8 }}>📤 Upload de fotos</div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8, marginBottom: 10, alignItems: "end" }}>
-            <div>
-              <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4, color: "#9ca3af" }}>Selecione uma foto</label>
-              <input type="file" accept="image/*" onChange={(e) => setFotaSelecionada(e.target.files?.[0] || null)} style={{ width: "100%", padding: "8px", border: "1px solid #1f2937", borderRadius: 6, boxSizing: "border-box", background: "#0b0f15", color: "#f8fafc" }} />
-            </div>
-            <input placeholder="Descrição" value={descricaoFoto} onChange={(e) => setDescricaoFoto(e.target.value)} style={{ padding: "8px", border: "1px solid #1f2937", borderRadius: 6, background: "#0b0f15", color: "#f8fafc" }} />
-            <button onClick={uploadFoto} style={{ padding: "8px 12px", background: accent, color: "#0d1117", border: "none", borderRadius: 6, cursor: "pointer", fontWeight: 700 }}>
-              Upload
-            </button>
-          </div>
-        </div>
-
-        {fotos.length > 0 && (
-          <div style={{ marginBottom: 16, padding: 12, background: "#0f172a", borderRadius: 8, border: `1px dashed ${accent}55` }}>
-            <div style={{ fontWeight: 700, marginBottom: 12, color: accent, fontSize: 12 }}>
-              🔗 Associar fotos a campos dinâmicos
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 12 }}>
-              {fotos.map((foto) => {
-                const campoAssociado = fotosCamposPendentes[foto.id];
-                const jáAssociada = Object.values(fotoCampoAssociações).some((imgs) =>
-                  imgs.some((img) => img.id === foto.id)
-                );
-
-                return (
-                  <div
-                    key={foto.id}
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      border: `2px solid ${campoAssociado ? accent : jáAssociada ? "#27ae60" : accent}55`,
-                      borderRadius: 8,
-                      overflow: "hidden",
-                      background: "#0b0f15",
-                      transition: "all 0.2s",
-                      backgroundColor: campoAssociado ? "#0f172a" : jáAssociada ? "#0f172a" : "#0b0f15",
-                    }}
-                  >
-                    <div style={{ display: "flex", justifyContent: "center", alignItems: "center", padding: 8, background: "#0f172a", height: 100, position: "relative" }}>
-                      <img
-                        src={foto.url?.startsWith("http") ? foto.url : `${API_BASE}${foto.url || ""}`}
-                        alt={foto.descricao}
-                        style={{ maxHeight: "100%", maxWidth: "100%", objectFit: "contain" }}
-                      />
-                      {jáAssociada && (
-                        <div style={{ position: "absolute", top: 4, right: 4, background: "#27ae60", color: "white", padding: "2px 6px", borderRadius: 3, fontSize: 10, fontWeight: 700 }}>
-                          ✓ Salva
-                        </div>
-                      )}
-                    </div>
-
-                    <div style={{ padding: 10, display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
-                      <div style={{ fontSize: 11, fontWeight: 600, color: "#f8fafc", maxHeight: 40, overflow: "hidden", textOverflow: "ellipsis", lineHeight: "1.3" }}>
-                        {foto.descricao}
-                      </div>
-
-                      <select
-                        value={campoAssociado || ""}
-                        onChange={(e) => {
-                          const campo = e.target.value;
-                          if (campo) {
-                            setFotosCamposPendentes((prev) => ({
-                              ...prev,
-                              [foto.id]: campo,
-                            }));
-                          } else {
-                            setFotosCamposPendentes((prev) => {
-                              const novo = { ...prev };
-                              delete novo[foto.id];
-                              return novo;
-                            });
-                          }
-                        }}
-                        style={{
-                          padding: 6,
-                          border: `1px solid ${campoAssociado ? accent : "#1f2937"}`,
-                          borderRadius: 4,
-                          background: "#111827",
-                          color: "#f8fafc",
-                          fontSize: 11,
-                          fontWeight: 500,
-                          cursor: "pointer",
-                          backgroundColor: campoAssociado ? `${accent}22` : "#111827",
-                        }}
-                      >
-                        <option value="">Escolher campo...</option>
-                        {Object.keys(dadosJSON)
-                          .filter((k) => !k.endsWith("_status"))
-                          .map((k) => (
-                            <option key={k} value={k}>
-                              {k}
-                            </option>
-                          ))}
-                      </select>
-
-                      {campoAssociado && (
-                        <button
-                          onClick={() => associarFotoACampo(foto.id, campoAssociado)}
-                          style={{
-                            padding: "6px 8px",
-                            background: accent,
-                            color: "#0d1117",
-                            border: "none",
-                            borderRadius: 4,
-                            cursor: "pointer",
-                            fontSize: 10,
-                            fontWeight: 700,
-                          }}
-                        >
-                          💾 Salvar Associação
-                        </button>
-                      )}
-
-                      <button
-                        onClick={() => excluirFoto(foto.id)}
-                        style={{
-                          padding: "6px 8px",
-                          background: "#ef4444",
-                          color: "white",
-                          border: "none",
-                          borderRadius: 4,
-                          cursor: "pointer",
-                          fontSize: 10,
-                          fontWeight: 600,
-                        }}
-                      >
-                        Excluir
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        <div>
-          <div style={{ fontSize: 12, fontWeight: 700, color: accent, marginBottom: 8 }}>📸 Todas as fotos</div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 10 }}>
-            {fotos.length === 0 ? (
-              <div style={{ gridColumn: "1 / -1", padding: 12, background: "#0b0f15", borderRadius: 6, textAlign: "center", color: "#9ca3af", fontSize: 12 }}>
-                Nenhuma foto. Adicione fotos para guiar e criar referências.
+                    );
+                  })}
               </div>
-            ) : (
-              fotos.map((foto) => (
-                <div key={foto.id} style={{ border: "1px solid #1f2937", borderRadius: 6, overflow: "hidden", background: "#0b0f15" }}>
-                  <div style={{ display: "flex", justifyContent: "center", alignItems: "center", padding: 8, background: "#0f172a", height: 120 }}>
-                    <img src={foto.url?.startsWith("http") ? foto.url : `${API_BASE}${foto.url || ""}`} alt={foto.descricao} style={{ maxHeight: "100%", maxWidth: "100%", objectFit: "contain" }} />
-                  </div>
-                  <div style={{ padding: 8 }}>
-                    <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 4, color: "#f8fafc", maxHeight: 30, overflow: "hidden" }}>
-                      {foto.descricao}
-                    </div>
-                    <button onClick={() => excluirFoto(foto.id)} style={{ padding: "4px 8px", background: "#ef4444", color: "white", border: "none", borderRadius: 4, cursor: "pointer", fontSize: 11, width: "100%" }}>
-                      Excluir
-                    </button>
-                  </div>
-                </div>
-              ))
             )}
+            <div style={{ marginTop: 10, fontSize: 12, color: "#9ca3af" }}>
+              * Defina campos na criação, preencha valores e selecione status (Sim, Não).
+            </div>
           </div>
-        </div>
-      </div>
+
+          <div style={{ padding: 12, background: "#0f172a", borderRadius: 8, border: "1px solid #1f2937" }}>
+            <h3 style={{ margin: "0 0 10px 0", color: "#f0c22b" }}>Fotos & Associações</h3>
+
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: accent, marginBottom: 8 }}>📤 Upload de fotos</div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8, marginBottom: 10, alignItems: "end" }} className="pop-photos-upload">
+                <div>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4, color: "#9ca3af" }}>Selecione uma foto</label>
+                  <input type="file" accept="image/*" onChange={(e) => setFotaSelecionada(e.target.files?.[0] || null)} style={{ width: "100%", padding: "8px", border: "1px solid #1f2937", borderRadius: 6, boxSizing: "border-box", background: "#0b0f15", color: "#f8fafc", minHeight: "44px", fontSize: "14px" }} />
+                </div>
+                <input placeholder="Descrição" value={descricaoFoto} onChange={(e) => setDescricaoFoto(e.target.value)} style={{ padding: "8px", border: "1px solid #1f2937", borderRadius: 6, background: "#0b0f15", color: "#f8fafc", minHeight: "44px", fontSize: "14px" }} />
+                <button onClick={uploadFoto} style={{ padding: "8px 12px", background: accent, color: "#0d1117", border: "none", borderRadius: 6, cursor: "pointer", fontWeight: 700, minHeight: "44px", fontSize: "14px" }}>
+                  Upload
+                </button>
+              </div>
+            </div>
+
+            {fotos.length > 0 && (
+              <div style={{ marginBottom: 16, padding: 12, background: "#0f172a", borderRadius: 8, border: `1px dashed ${accent}55` }}>
+                <div style={{ fontWeight: 700, marginBottom: 12, color: accent, fontSize: 12 }}>
+                  🔗 Associar fotos a campos dinâmicos
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 12 }} className="pop-fotos-container">
+                  {fotos.map((foto) => {
+                    const campoAssociado = fotosCamposPendentes[foto.id];
+                    const jáAssociada = Object.values(fotoCampoAssociações).some((imgs) =>
+                      imgs.some((img) => img.id === foto.id)
+                    );
+
+                    return (
+                      <div
+                        key={foto.id}
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          border: `2px solid ${campoAssociado ? accent : jáAssociada ? "#27ae60" : accent}55`,
+                          borderRadius: 8,
+                          overflow: "hidden",
+                          background: "#0b0f15",
+                          transition: "all 0.2s",
+                          backgroundColor: campoAssociado ? "#0f172a" : jáAssociada ? "#0f172a" : "#0b0f15",
+                        }}
+                      >
+                        <div style={{ display: "flex", justifyContent: "center", alignItems: "center", padding: 8, background: "#0f172a", height: 100, position: "relative" }}>
+                          <img
+                            src={foto.url?.startsWith("http") ? foto.url : `${API_BASE}${foto.url || ""}`}
+                            alt={foto.descricao}
+                            style={{ maxHeight: "100%", maxWidth: "100%", objectFit: "contain" }}
+                          />
+                          {jáAssociada && (
+                            <div style={{ position: "absolute", top: 4, right: 4, background: "#27ae60", color: "white", padding: "2px 6px", borderRadius: 3, fontSize: 10, fontWeight: 700 }}>
+                              ✓ Salva
+                            </div>
+                          )}
+                        </div>
+
+                        <div style={{ padding: 10, display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
+                          <div style={{ fontSize: 11, fontWeight: 600, color: "#f8fafc", maxHeight: 40, overflow: "hidden", textOverflow: "ellipsis", lineHeight: "1.3" }}>
+                            {foto.descricao}
+                          </div>
+
+                          <select
+                            value={campoAssociado || ""}
+                            onChange={(e) => {
+                              const campo = e.target.value;
+                              if (campo) {
+                                setFotosCamposPendentes((prev) => ({
+                                  ...prev,
+                                  [foto.id]: campo,
+                                }));
+                              } else {
+                                setFotosCamposPendentes((prev) => {
+                                  const novo = { ...prev };
+                                  delete novo[foto.id];
+                                  return novo;
+                                });
+                              }
+                            }}
+                            style={{
+                              padding: 6,
+                              border: `1px solid ${campoAssociado ? accent : "#1f2937"}`,
+                              borderRadius: 4,
+                              background: "#111827",
+                              color: "#f8fafc",
+                              fontSize: 11,
+                              fontWeight: 500,
+                              cursor: "pointer",
+                              backgroundColor: campoAssociado ? `${accent}22` : "#111827",
+                            }}
+                          >
+                            <option value="">Escolher campo...</option>
+                            {Object.keys(dadosJSON)
+                              .filter((k) => !k.endsWith("_status") && !k.endsWith("_descricao") && !k.endsWith("_pergunta"))
+                              .map((k) => (
+                                <option key={k} value={k}>
+                                  {k}
+                                </option>
+                              ))}
+                          </select>
+
+                          {campoAssociado && (
+                            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, alignItems: "center" }}>
+                              <select
+                                value={fotoStatusPendentes[foto.id] || "ok"}
+                                onChange={(e) => {
+                                  setFotoStatusPendentes((prev) => ({
+                                    ...prev,
+                                    [foto.id]: e.target.value as "ok" | "analisar" | "recusado",
+                                  }));
+                                }}
+                                style={{
+                                  padding: 6,
+                                  border: "1px solid #f0c22b",
+                                  borderRadius: 4,
+                                  background: "#111827",
+                                  color: "#f8fafc",
+                                  fontSize: 10,
+                                  fontWeight: 600,
+                                  cursor: "pointer",
+                                }}
+                              >
+                                <option value="ok">✓ OK</option>
+                                <option value="analisar">? Analisar</option>
+                                <option value="recusado">✕ Recusado</option>
+                              </select>
+                              <button
+                                onClick={() => associarFotoACampo(foto.id, campoAssociado)}
+                                style={{
+                                  padding: "6px 8px",
+                                  background: accent,
+                                  color: "#0d1117",
+                                  border: "none",
+                                  borderRadius: 4,
+                                  cursor: "pointer",
+                                  fontSize: 10,
+                                  fontWeight: 700,
+                                }}
+                              >
+                                💾 Salvar
+                              </button>
+                            </div>
+                          )}
+
+                          <button
+                            onClick={() => excluirFoto(foto.id)}
+                            style={{
+                              padding: "6px 8px",
+                              background: "#ef4444",
+                              color: "white",
+                              border: "none",
+                              borderRadius: 4,
+                              cursor: "pointer",
+                              fontSize: 10,
+                              fontWeight: 600,
+                            }}
+                          >
+                            Excluir
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: accent, marginBottom: 8 }}>📸 Todas as fotos</div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 10 }} className="pop-fotos-container">
+                {fotos.length === 0 ? (
+                  <div style={{ gridColumn: "1 / -1", padding: 12, background: "#0b0f15", borderRadius: 6, textAlign: "center", color: "#9ca3af", fontSize: 12 }}>
+                    Nenhuma foto. Adicione fotos para guiar e criar referências.
+                  </div>
+                ) : (
+                  fotos.map((foto) => (
+                    <div key={foto.id} style={{ border: "1px solid #1f2937", borderRadius: 6, overflow: "hidden", background: "#0b0f15" }}>
+                      <div style={{ display: "flex", justifyContent: "center", alignItems: "center", padding: 8, background: "#0f172a", height: 120 }}>
+                        <img src={foto.url?.startsWith("http") ? foto.url : `${API_BASE}${foto.url || ""}`} alt={foto.descricao} style={{ maxHeight: "100%", maxWidth: "100%", objectFit: "contain" }} />
+                      </div>
+                      <div style={{ padding: 8 }}>
+                        <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 4, color: "#f8fafc", maxHeight: 30, overflow: "hidden" }}>
+                          {foto.descricao}
+                        </div>
+                        <button onClick={() => excluirFoto(foto.id)} style={{ padding: "4px 8px", background: "#ef4444", color: "white", border: "none", borderRadius: 4, cursor: "pointer", fontSize: 11, width: "100%" }}>
+                          Excluir
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

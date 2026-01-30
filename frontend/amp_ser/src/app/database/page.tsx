@@ -208,59 +208,89 @@ export default function DatabasePage() {
 
     const visibleColumns = columns.filter((c) => !isAutoDateColumn(c.Field || c.column_name || ''));
     const colCount = visibleColumns.length || 1;
-    const gridTemplate = `repeat(${colCount}, minmax(140px, 1fr))`;
+    // Aumentar largura mínima de colunas para melhor visibilidade
+    const gridTemplate = `repeat(${colCount}, minmax(200px, 1fr))`;
 
     return (
-      <div className="data-table" style={{ overflowX: 'auto' }}>
-        <div
-          className="table-head"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: gridTemplate,
-            gap: 8,
-            borderBottom: `2px solid ${yellow}`,
-            padding: '8px 6px',
-            position: 'sticky',
-            top: 0,
-            background: '#0a0a0a',
-            zIndex: 1,
-          }}
-        >
-          {visibleColumns.map((c) => (
-            <div
-              key={c.Field}
-              className="cell head"
-              style={{ fontWeight: 800, color: yellow, whiteSpace: 'nowrap' }}
-            >
-              {c.Field}
-            </div>
-          ))}
-        </div>
-        <div className="table-body" style={{ display: 'grid', gap: 0 }}>
-          {rows.map((r, idx) => (
-            <div
-              key={idx}
-              className="table-row"
-              style={{
-                display: 'grid',
-                gridTemplateColumns: gridTemplate,
-                gap: 8,
-                alignItems: 'start',
-                padding: '8px 6px',
-                borderBottom: `2px solid ${yellow}`,
-              }}
-            >
-              {visibleColumns.map((c) => (
+      <div className="data-table-wrapper" style={{ 
+        overflowX: 'auto',
+        overflowY: 'auto',
+        maxHeight: '600px',
+        border: `2px solid ${yellow}`,
+        borderRadius: '8px',
+        background: '#0a0a0a'
+      }}>
+        <div style={{ minWidth: 'min-content' }}>
+          <div
+            className="table-head"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: gridTemplate,
+              gap: 8,
+              borderBottom: `2px solid ${yellow}`,
+              padding: '12px 8px',
+              position: 'sticky',
+              top: 0,
+              background: '#0a0a0a',
+              zIndex: 2,
+            }}
+          >
+            {visibleColumns.map((c) => (
+              <div
+                key={c.Field}
+                className="cell head"
+                style={{ 
+                  fontWeight: 800, 
+                  color: yellow, 
+                  whiteSpace: 'nowrap',
+                  padding: '8px 12px',
+                  textAlign: 'left'
+                }}
+              >
+                {c.Field}
+              </div>
+            ))}
+          </div>
+          <div className="table-body" style={{ display: 'grid', gap: 0 }}>
+            {rows.length === 0 ? (
+              <div style={{ padding: '20px', color: '#888', textAlign: 'center' }}>
+                Nenhum registro encontrado
+              </div>
+            ) : (
+              rows.map((r, idx) => (
                 <div
-                  key={c.Field}
-                  className="cell"
-                  style={{ fontWeight: 700, color: '#fff', wordBreak: 'break-word' }}
+                  key={idx}
+                  className="table-row"
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: gridTemplate,
+                    gap: 8,
+                    alignItems: 'start',
+                    padding: '12px 8px',
+                    borderBottom: `1px solid #333`,
+                    background: idx % 2 === 0 ? '#0a0a0a' : '#111111'
+                  }}
                 >
-                  {formatCell(r[c.Field])}
+                  {visibleColumns.map((c) => (
+                    <div
+                      key={c.Field}
+                      className="cell"
+                      style={{ 
+                        fontWeight: 500, 
+                        color: '#fff', 
+                        wordBreak: 'break-word',
+                        padding: '8px 12px',
+                        fontSize: '13px',
+                        whiteSpace: 'pre-wrap'
+                      }}
+                    >
+                      {formatCell(r[c.Field])}
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          ))}
+              ))
+            )}
+          </div>
         </div>
       </div>
     );
@@ -323,12 +353,20 @@ export default function DatabasePage() {
               </button>
             </div>
 
-            <div className="data-card" style={{ border: `2px solid ${yellow}`, borderRadius: 10, padding: 12, minHeight: 260 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-                <div style={{ fontWeight: 800, color: yellow }}>Dados da tabela {selectedTable || "-"}</div>
+            <div className="data-card" style={{ border: `2px solid ${yellow}`, borderRadius: 10, padding: 12, minHeight: 260, overflow: 'hidden' }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, flexWrap: 'wrap', gap: '10px' }}>
+                <div style={{ fontWeight: 800, color: yellow }}>
+                  Dados da tabela: <span style={{ color: '#fff' }}>{selectedTable || "-"}</span> ({rows.length} registros)
+                </div>
                 {error && <div style={{ color: "#ff8080", fontSize: 12 }}>{error}</div>}
               </div>
-              {renderTable()}
+              {!selectedTable ? (
+                <div style={{ padding: '40px', textAlign: 'center', color: '#888' }}>
+                  👈 Selecione uma tabela para visualizar dados
+                </div>
+              ) : (
+                renderTable()
+              )}
             </div>
 
             <div className="forms" style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))" }}>

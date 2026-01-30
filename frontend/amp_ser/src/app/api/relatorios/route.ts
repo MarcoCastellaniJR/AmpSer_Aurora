@@ -132,6 +132,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     const osId = searchParams.get('osId');
+    const includeAll = searchParams.get('includeAll') === '1';
 
     // Se tem ID, buscar relatório específico
     if (id) {
@@ -224,14 +225,19 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(relatorios[0]);
     }
 
-    // Listar todos os relatórios ativos
-    const [rows] = await connection.execute(
-      `SELECT r.id, r.os_id, os.codigo AS codigo_os, os.descricao AS descricao_os, os.status AS os_status, r.ativo AS relatorio_ativo
-       FROM relatorios r
-       LEFT JOIN os ON r.os_id = os.id
-       WHERE r.ativo = 1 AND (os.status = 'ativa' OR os.status IS NULL)
-       ORDER BY r.id DESC`
-    );
+     // Listar relatórios (todos ou apenas ativos/OS ativa)
+     const listSql = includeAll
+      ? `SELECT r.id, r.os_id, r.tecnico, r.os_numero AS osNumero, os.codigo AS codigo_os, os.descricao AS descricao_os, os.status AS os_status, r.ativo AS relatorio_ativo, r.data_relatorio AS data
+        FROM relatorios r
+        LEFT JOIN os ON r.os_id = os.id
+        ORDER BY r.id DESC`
+      : `SELECT r.id, r.os_id, r.tecnico, r.os_numero AS osNumero, os.codigo AS codigo_os, os.descricao AS descricao_os, os.status AS os_status, r.ativo AS relatorio_ativo, r.data_relatorio AS data
+        FROM relatorios r
+        LEFT JOIN os ON r.os_id = os.id
+        WHERE r.ativo = 1 AND (os.status = 'ativa' OR os.status IS NULL)
+        ORDER BY r.id DESC`;
+
+     const [rows] = await connection.execute(listSql);
 
     return NextResponse.json(rows);
   } catch (error) {

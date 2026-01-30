@@ -136,6 +136,9 @@ function PedidoCard({ pedido, osId, onChange }: { pedido:any; osId: number | nul
   const [dataCompraEfetivada, setDataCompraEfetivada] = useState('');
   const [dataPrevistaEntrega, setDataPrevistaEntrega] = useState('');
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [pastasDisponiveis, setPastasDisponiveis] = useState<string[]>([]);
+  const [pastasSelecionadas, setPastasSelecionadas] = useState<Set<string>>(new Set());
+  const [showFiltroModal, setShowFiltroModal] = useState(false);
 
   const loadItens = async () => {
     try{
@@ -267,7 +270,48 @@ function PedidoCard({ pedido, osId, onChange }: { pedido:any; osId: number | nul
       console.log('📊 Dados brutos da planilha:', jsonData);
 
       // Mapear as colunas da planilha real ATUALIZADA:
-      // [0]=Caminho Imagem, [1]=Miniatura(vazio), [2]=Peça(nome), [3]=Quantidade, [4]=Dimensão REAL, [5]=Dimensão SOBRE METAL, [6]=Material, [7]=Peso
+      // [0]=Caminho Imagem, [1]=Vazio, [2]=Pasta (coluna C), [3]=Peça(coluna D), [4]=Quantidade (coluna E), [5]=Dimensão REAL (coluna F), [6]=Dimensão SOBRE METAL (coluna G), [7]=Material (coluna H)
+      
+      // Primeiro, extrair pastas únicas da coluna [2] (Coluna C)
+      const pastasUnicas = new Set<string>();
+      for (let i = 1; i < jsonData.length; i++) {
+        const linha = jsonData[i];
+        if (linha && linha.length > 2) {
+          const pasta = linha[2]?.toString()?.trim();
+          if (pasta && pasta !== '' && pasta !== 'Pasta') {
+            pastasUnicas.add(pasta);
+          }
+        }
+      }
+      
+      const pastas = Array.from(pastasUnicas).sort();
+      setPastasDisponiveis(pastas);
+      setPastasSelecionadas(new Set(pastas)); // Seleciona todas por padrão
+      
+      // Armazenar dados para processamento posterior
+      (window as any)._pendingExcelData = {
+        file,
+        jsonData,
+        imagensExtraidas,
+        osId
+      };
+      
+      // Mostrar modal de seleção de pastas
+      setShowFiltroModal(true);
+      
+    } catch (error) {
+      console.error('❌ Erro ao processar Excel:', error);
+      alert('Erro ao processar o arquivo Excel.');
+    }
+  };
+
+  const processarImportacaoComFiltro = async () => {
+    const pendingData = (window as any)._pendingExcelData;
+    if (!pendingData) return;
+    
+    const { file, jsonData, imagensExtraidas, osId } = pendingData;
+    
+    try {
       const itensProcessados = [];
       
       // Pular header (primeira linha)
@@ -275,57 +319,29 @@ function PedidoCard({ pedido, osId, onChange }: { pedido:any; osId: number | nul
         const linha = jsonData[i];
         if (!linha || linha.length === 0) continue;
 
-        const caminhoImagemOrigem = linha[0]?.toString() || ''; // Caminho da imagem (coluna 0)
-        const nomePeca = linha[2]?.toString() || ''; // Peça (coluna 2)
+        const pasta = linha[2]?.toString()?.trim() || ''; // Pasta (coluna C - índice 2)
+        const caminhoImagemOrigem = linha[0]?.toString() || ''; // Caminho da imagem (coluna A - índice 0)
+        const nomePeca = linha[3]?.toString() || ''; // Peça (coluna D - índice 3)
 
-        let imagemPath = null;
-        
-        // Se tem caminho de imagem na coluna 0, copia para o pedido
-        if (caminhoImagemOrigem.trim() && nomePeca.trim() && nomePeca !== 'TOTAIS →') {
-          try {
-            // Extrair nome do arquivo do caminho
-            const nomeArquivoOrigem = caminhoImagemOrigem.split('\\').pop() || caminhoImagemOrigem.split('/').pop();
-            const extensao = nomeArquivoOrigem.includes('.') ? nomeArquivoOrigem.split('.').pop() : 'jpg';
-            const nomeDestino = `${nomePeca.replace(/[^a-zA-Z0-9]/g, '_')}.${extensao}`;
-
-            // Chamar backend para copiar a imagem (via proxy Next.js)
-            const resCopiaImagem = await fetch('/api/copiar-imagem-pedido', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                pedidoId: pedido.id,
-                osId: osId || 0,
-                caminhoOrigem: caminhoImagemOrigem,
-                nomeDestino: nomeDestino
-              })
-            });
-
-            if (resCopiaImagem.ok) {
-              const dataCopia = await resCopiaImagem.json();
-              if (dataCopia.sucesso) {
-                imagemPath = `http://localhost:5000${dataCopia.caminhoRelativo}`;
-                console.log(`✅ Imagem copiada para "${nomePeca}": ${imagemPath}`);
-              }
-            } else {
-              console.warn(`⚠️ Não foi possível copiar imagem para "${nomePeca}"`);
-            }
-          } catch (errCopia) {
-            console.error(`⚠️ Erro ao copiar imagem para "${nomePeca}":`, errCopia);
-          }
+        // Verificar se a pasta foi selecionada
+        if (!pastasSelecionadas.has(pasta)) {
+          console.log(`⏭️ Pulando linha - pasta "${pasta}" não foi selecionada`);
+          continue;
         }
 
+        // Imagens removidas da importação Excel
+
         const item = {
-          imagem: imagemPath, // Usa a imagem copiada
           nome: nomePeca,
-          quantidade: linha[3] ? Number(linha[3]) : 1, // Quantidade (coluna 3)
-          medida_final: linha[4]?.toString() || null, // Dimensão Real (coluna 4)
-          medida_sobremetal: linha[5]?.toString() || null, // Dimensão Sobre Metal (coluna 5)
-          material: linha[6]?.toString() || null, // Material (coluna 6)
-          peso: linha[7] ? Number(linha[7]) : null, // Peso (coluna 7)
+          quantidade: linha[4] ? Number(linha[4]) : 1, // Quantidade (coluna E - índice 4)
+          medida_final: linha[5]?.toString() || null, // Dimensão Real (coluna F - índice 5)
+          medida_sobremetal: linha[6]?.toString() || null, // Dimensão Sobre Metal (coluna G - índice 6)
+          material: linha[7]?.toString() || null, // Material (coluna H - índice 7)
+          peso: null, // Não existe mais na nova estrutura
           descricao: `Importado de ${file.name}`,
         };
 
-        console.log(`📍 Linha ${i}: nome="${item.nome}", qtd=${item.quantidade}, medida="${item.medida_final}", sobremetal="${item.medida_sobremetal}", material="${item.material}", imagem=${imagemPath ? '✓' : '✗'}`);
+        console.log(`📍 Linha ${i}: pasta="${pasta}", nome="${item.nome}", qtd=${item.quantidade}, medida="${item.medida_final}", sobremetal="${item.medida_sobremetal}", material="${item.material}"`);
 
         if (item.nome.trim() && item.nome !== 'TOTAIS →') {
           itensProcessados.push(item);
@@ -335,7 +351,8 @@ function PedidoCard({ pedido, osId, onChange }: { pedido:any; osId: number | nul
       console.log('✅ Itens processados:', itensProcessados);
 
       if (itensProcessados.length === 0) {
-        alert('Nenhum item válido encontrado na planilha.');
+        alert('Nenhum item válido encontrado na planilha com as pastas selecionadas.');
+        setShowFiltroModal(false);
         return;
       }
 
@@ -355,14 +372,17 @@ function PedidoCard({ pedido, osId, onChange }: { pedido:any; osId: number | nul
       if (response.ok) {
         alert(`✅ ${resultado.message}`);
         loadItens();
+        setShowFiltroModal(false);
         // Limpar input
-        if (event.target) event.target.value = '';
+        const input = document.getElementById(`excel-import-${pedido.id}`) as HTMLInputElement;
+        if (input) input.value = '';
       } else {
         alert(`❌ Erro: ${resultado.message}`);
       }
     } catch (error) {
       console.error('❌ Erro ao processar Excel:', error);
       alert('Erro ao processar o arquivo Excel.');
+      setShowFiltroModal(false);
     }
   };
 
@@ -389,6 +409,42 @@ function PedidoCard({ pedido, osId, onChange }: { pedido:any; osId: number | nul
     }
   };
 
+  const excluirTodosItens = async () => {
+    if (itens.length === 0) {
+      alert('Não há itens para apagar.');
+      return;
+    }
+
+    if (!confirm(`⚠️ TEM CERTEZA que deseja apagar TODOS os ${itens.length} itens? Esta ação NÃO pode ser desfeita!`)) {
+      return;
+    }
+
+    try {
+      let apagarosComErro = 0;
+      for (const item of itens) {
+        const r = await fetch(`/api/pedidos-compra/items?id=${item.id}`, {
+          method: 'DELETE',
+        });
+
+        if (!r.ok) {
+          apagarosComErro++;
+          console.error(`❌ Erro ao apagar item ${item.id}`);
+        }
+      }
+
+      if (apagarosComErro === 0) {
+        setItens([]);
+        alert(`✅ Todos os ${itens.length} itens foram apagados com sucesso!`);
+      } else {
+        alert(`⚠️ ${apagarosComErro} itens não puderam ser apagados. Verifique o console.`);
+        await loadItens();
+      }
+    } catch (error) {
+      console.error('❌ Erro ao apagar todos os itens:', error);
+      alert('❌ Erro ao apagar todos os itens.');
+    }
+  };
+
   return (
     <div style={{border:'1px solid #ddd', padding:12, marginBottom:12}}>
       <div style={{display:'flex', justifyContent:'space-between', alignItems:'center'}}>
@@ -409,6 +465,14 @@ function PedidoCard({ pedido, osId, onChange }: { pedido:any; osId: number | nul
           >
             📊 Importar Planilha
           </button>
+          {itens.length > 0 && (
+            <button 
+              onClick={excluirTodosItens}
+              style={{padding:'8px 12px', background:'#e74c3c', color:'white', border:'none', borderRadius:'4px', cursor:'pointer'}}
+            >
+              🗑️ Apagar todos ({itens.length})
+            </button>
+          )}
         </div>
       </div>
 
@@ -451,29 +515,11 @@ function PedidoCard({ pedido, osId, onChange }: { pedido:any; osId: number | nul
         <div style={{marginTop:8}}>
           {itens.map(it=> (
             <div key={it.id} style={{display:'flex', gap:8, alignItems:'flex-start', padding:'6px 0', borderBottom:'1px solid #f0f0f0'}}>
-              {it.imagem && (
-                <div style={{width:60, height:60, flexShrink:0}}>
-                  <img 
-                    src={it.imagem} 
-                    alt={it.nome} 
-                    style={{width:'100%', height:'100%', objectFit:'contain', border:'1px solid #ddd'}}
-                    onLoad={() => console.log(`✅ Imagem carregada: ${it.imagem}`)}
-                    onError={(e) => console.error(`❌ Erro ao carregar imagem:`, it.imagem, e)}
-                  />
-                </div>
-              )}
-              {!it.imagem && (
-                <div style={{width:60, height:60, flexShrink:0, border:'1px solid #ddd', display:'flex', alignItems:'center', justifyContent:'center', background:'#f5f5f5', fontSize:10}}>
-                  Sem imagem
-                </div>
-              )}
               <div style={{flex:2}}>
                 <div><strong>{it.nome || it.descricao}</strong></div>
                 <div style={{fontSize:12}}>{it.descricao}</div>
                 <div style={{fontSize:12}}>{it.material? `Material: ${it.material}` : ''} {it.medida_final? ` • Medida: ${it.medida_final}` : ''} {it.medida_sobremetal? ` • Sobremetal: ${it.medida_sobremetal}` : ''}</div>
-                <div style={{fontSize:10, color:'#999', marginTop:4}}>
-                  Imagem DB: <code>{it.imagem || 'null'}</code>
-                </div>
+
                 {it.processo_link && <div><a href={it.processo_link} target="_blank" rel="noreferrer">Ver processo</a></div>}
                 {it.observacao && <div style={{fontSize:12}}>Obs: {it.observacao}</div>}
               </div>
@@ -512,6 +558,93 @@ function PedidoCard({ pedido, osId, onChange }: { pedido:any; osId: number | nul
           ))}
         </div>
       </div>
+
+      {/* Modal de seleção de pastas */}
+      {showFiltroModal && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: 'rgba(0,0,0,0.7)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 1000
+        }}>
+          <div style={{
+            background: '#000',
+            padding: '20px',
+            borderRadius: '8px',
+            minWidth: '400px',
+            maxWidth: '600px',
+            maxHeight: '80vh',
+            overflowY: 'auto',
+            boxShadow: '0 4px 6px rgba(0,0,0,0.5)',
+            border: '2px solid #FFD700'
+          }}>
+            <h3 style={{marginTop: 0, color: '#FFD700'}}>Selecionar Pastas para Importar</h3>
+            <p style={{color: '#FFD700', fontSize: '14px'}}>
+              Encontradas {pastasDisponiveis.length} pasta(s). Selecione quais deseja importar:
+            </p>
+
+            <div style={{margin: '16px 0', borderTop: '1px solid #FFD700', paddingTop: '12px'}}>
+              {pastasDisponiveis.map(pasta => (
+                <label key={pasta} style={{display: 'flex', alignItems: 'center', margin: '12px 0', cursor: 'pointer', color: '#FFF'}}>
+                  <input
+                    type="checkbox"
+                    checked={pastasSelecionadas.has(pasta)}
+                    onChange={(e) => {
+                      const novasPasstas = new Set(pastasSelecionadas);
+                      if (e.target.checked) {
+                        novasPasstas.add(pasta);
+                      } else {
+                        novasPasstas.delete(pasta);
+                      }
+                      setPastasSelecionadas(novasPasstas);
+                    }}
+                    style={{marginRight: '8px', cursor: 'pointer', width: '18px', height: '18px'}}
+                  />
+                  <span style={{color: '#FFD700', fontWeight: '500'}}>{pasta}</span>
+                </label>
+              ))}
+            </div>
+
+            <div style={{display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '20px', paddingTop: '12px', borderTop: '1px solid #FFD700'}}>
+              <button
+                onClick={() => setShowFiltroModal(false)}
+                style={{
+                  padding: '8px 16px',
+                  background: '#333',
+                  color: '#FFD700',
+                  border: '1px solid #FFD700',
+                  borderRadius: '4px',
+                  cursor: 'pointer',
+                  fontWeight: 'bold'
+                }}
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={processarImportacaoComFiltro}
+                disabled={pastasSelecionadas.size === 0}
+                style={{
+                  padding: '8px 16px',
+                  background: pastasSelecionadas.size === 0 ? '#444' : '#FFD700',
+                  color: pastasSelecionadas.size === 0 ? '#666' : '#000',
+                  border: '1px solid #FFD700',
+                  borderRadius: '4px',
+                  cursor: pastasSelecionadas.size === 0 ? 'not-allowed' : 'pointer',
+                  fontWeight: 'bold'
+                }}
+              >
+                Importar ({pastasSelecionadas.size})
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

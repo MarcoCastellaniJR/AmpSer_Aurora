@@ -19,6 +19,37 @@ function sanitizeTable(name: string) {
   return /^[a-zA-Z0-9_]+$/.test(name);
 }
 
+async function ensureEmpresasColumns(conn: mysql.Connection) {
+  await conn.execute(`
+    CREATE TABLE IF NOT EXISTS empresas (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      nome VARCHAR(200) NOT NULL,
+      telefone VARCHAR(20) NULL,
+      email VARCHAR(100) NULL,
+      endereco TEXT NULL,
+      cnpj VARCHAR(30) NULL,
+      cep VARCHAR(12) NULL,
+      solicitantes_json JSON NULL,
+      emails_json JSON NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uk_empresa_nome (nome)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `);
+
+  const ensureColumn = async (column: string, ddl: string) => {
+    const [cols] = await conn.query(`SHOW COLUMNS FROM empresas LIKE ?`, [column]);
+    // @ts-ignore
+    if (!cols || (Array.isArray(cols) && cols.length === 0)) {
+      await conn.execute(ddl);
+    }
+  };
+
+  await ensureColumn('cnpj', 'ALTER TABLE empresas ADD COLUMN cnpj VARCHAR(30) NULL');
+  await ensureColumn('cep', 'ALTER TABLE empresas ADD COLUMN cep VARCHAR(12) NULL');
+  await ensureColumn('solicitantes_json', 'ALTER TABLE empresas ADD COLUMN solicitantes_json JSON NULL');
+  await ensureColumn('emails_json', 'ALTER TABLE empresas ADD COLUMN emails_json JSON NULL');
+}
+
 async function getPrimaryKey(conn: mysql.Connection, table: string): Promise<string | null> {
   const [rows] = await conn.query<any[]>(`SHOW KEYS FROM \`${table}\` WHERE Key_name = 'PRIMARY'`);
   if (rows.length > 0) return rows[0].Column_name as string;
@@ -47,6 +78,10 @@ export async function GET(request: NextRequest) {
 
     if (!sanitizeTable(table)) {
       return NextResponse.json({ message: 'Nome de tabela inválido' }, { status: 400 });
+    }
+
+    if (table === 'empresas') {
+      await ensureEmpresasColumns(conn);
     }
 
     const [columns] = await conn.query<any[]>(`SHOW COLUMNS FROM \`${table}\``);

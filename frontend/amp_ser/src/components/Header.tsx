@@ -18,7 +18,7 @@ export default function Header() {
   const hideHeader = pathname?.startsWith('/META');
 
   const isActive = (path: string) => pathname === path || pathname.startsWith(path);
-  const isRelatoriosPage = pathname?.startsWith("/RELATORIOS") || pathname?.startsWith("/RelatorioIMG");
+  const isRelatoriosPage = pathname === "/RELATORIOS" || pathname?.startsWith("/RELATORIOS?");
   const currentRelatorioId = isRelatoriosPage ? (searchParams?.get("id") || "") : "";
 
   useEffect(() => {
@@ -62,7 +62,7 @@ export default function Header() {
 
   const relatorioTypes = [
     { label: "📋 Técnico", href: "/RELATORIOS", active: true },
-    { label: "📸 Entrada", href: "/RelatorioIMG", active: false },
+    { label: "📸 Entrada", href: "/RelatorioIMG", active: true },
     { label: "📊 Geral", href: "/RelatorioGeral", active: false },
   ];
 
@@ -72,6 +72,7 @@ export default function Header() {
     { label: "Pedidos", href: "/PEDIDOS_COMPRA" },
     { label: "ERP", href: "/ERP" },
     { label: "OS", href: "/ADD_OS" },
+    { label: "Orçamentos", href: "/ORCAMENTOS" },
     ...(isAdminUser ? [{ label: "🔧 POP", href: "/POP" }] : []),
   ];
 

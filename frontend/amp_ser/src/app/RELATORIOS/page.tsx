@@ -24,6 +24,9 @@ export default function RelatorioCilindro() {
   const [data, setData] = useState<string>(new Date().toISOString().slice(0, 10));
   const [empresa, setEmpresa] = useState("");
   const [empresas, setEmpresas] = useState<Array<{id:number; nome:string}>>([]);
+  const [osLista, setOsLista] = useState<Array<{id: number; numero: string; os_codigo: string; os_nome: string; cliente: string; status: string}>>([]);
+  const [osFiltradas, setOsFiltradas] = useState<Array<{id: number; numero: string; os_codigo: string; os_nome: string; cliente: string; status: string}>>([]);
+  const [showOsDropdown, setShowOsDropdown] = useState(false);
   const [nfConserto, setNfConserto] = useState("");
   const [equipamento, setEquipamento] = useState("");
   const [maquina, setMaquina] = useState("");
@@ -31,6 +34,38 @@ export default function RelatorioCilindro() {
   const [osNumero, setOsNumero] = useState("");
   const [osNome, setOsNome] = useState<string>("");
   const [osIdState, setOsIdState] = useState<number | null>(null);
+  
+  // Estados temporários para evitar re-renders durante digitação
+  const [tempTecnico, setTempTecnico] = useState("");
+  const [tempNfConserto, setTempNfConserto] = useState("");
+  const [tempEquipamento, setTempEquipamento] = useState("");
+  const [tempMaquina, setTempMaquina] = useState("");
+  const [tempProblema, setTempProblema] = useState("");
+  const [tempOsNumero, setTempOsNumero] = useState("");
+  const [tempOsNome, setTempOsNome] = useState("");
+  const [tempOsAntiga, setTempOsAntiga] = useState("");
+  const [tempOHaste, setTempOHaste] = useState("");
+  const [tempOCamisa, setTempOCamisa] = useState("");
+  const [tempOCurso, setTempOCurso] = useState("");
+  const [tempHasteDetalhe, setTempHasteDetalhe] = useState("");
+  const [tempHasteMedida, setTempHasteMedida] = useState("");
+  const [tempCamisaDetalhe, setTempCamisaDetalhe] = useState("");
+  const [tempCamisaMedida, setTempCamisaMedida] = useState("");
+  const [tempPorticoDetalhe, setTempPorticoDetalhe] = useState("");
+  const [tempPorticoMedida, setTempPorticoMedida] = useState("");
+  const [tempObservacoesVedacoes, setTempObservacoesVedacoes] = useState("");
+  const [tempObservacoesHaste, setTempObservacoesHaste] = useState("");
+  const [tempObservacoesCamisa, setTempObservacoesCamisa] = useState("");
+  const [tempObservacoesCabecoteDianteiro, setTempObservacoesCabecoteDianteiro] = useState("");
+  const [tempObservacoesCabecoteTraseiro, setTempObservacoesCabecoteTraseiro] = useState("");
+  const [tempObservacoesEmbolo, setTempObservacoesEmbolo] = useState("");
+  const [tempObservacoesBuchaGuia, setTempObservacoesBuchaGuia] = useState("");
+  const [tempObservacoesAmortecimento, setTempObservacoesAmortecimento] = useState("");
+  const [tempObservacoesTirante, setTempObservacoesTirante] = useState("");
+  const [tempObservacoesMunhao, setTempObservacoesMunhao] = useState("");
+  const [tempObservacoesMancal, setTempObservacoesMancal] = useState("");
+  const [tempData, setTempData] = useState<string>(new Date().toISOString().slice(0, 10));
+  
   const [vedacaoOpcoes, setVedacaoOpcoes] = useState<Array<{id:number; nome:string}>>([]);
   const [usoOpcoes, setUsoOpcoes] = useState<Array<{id:number; nome:string}>>([]);
   const [materiaisOpcoes, setMateriaisOpcoes] = useState<Array<{id:number; nome:string; descricao:string}>>([]);
@@ -77,10 +112,54 @@ export default function RelatorioCilindro() {
   const [isDirty, setIsDirty] = useState(false);
   const [isLoadingRelatorio, setIsLoadingRelatorio] = useState(false);
 
+  // Normaliza materiais para exportação/salvamento, garantindo que itens manuais não se percam
+  const normalizeMateriais = (
+    materiais: Array<{ id: string; secao: string; medidas: string; material: string; nome?: string; quantidade?: number; isManual?: boolean; persisted?: boolean }>
+  ) => materiais.map((mat, idx) => ({
+    ...mat,
+    isManual: mat.isManual || (mat.id || '').startsWith('material_manual_') || false,
+    quantidade: mat.quantidade ?? 1,
+    // Se o usuário esqueceu de preencher o nome, usar a seção ou um fallback para não sumir no PDF
+    nome: (mat.nome || mat.secao || '').trim() || `Item ${idx + 1}`,
+    secao: (mat.secao || mat.nome || '').trim(),
+    medidas: mat.medidas || '',
+    material: mat.material || '',
+  }));
+
+  // Enriquecer vedações com nomes antes de exportar/gerar PDF
+  const mapVedacoesParaExportar = () =>
+    vedacionesData.map((v, idx) => {
+      const vedId = Number(v.vedacaoId || v.vedacao_id || 0) || '';
+      const usoId = Number(v.usoId || v.uso_id || 0) || '';
+      const vedOpt = vedacaoOpcoes.find((o) => o.id === Number(vedId));
+      const usoOpt = usoOpcoes.find((o) => o.id === Number(usoId));
+      return {
+        ...v,
+        vedacaoId: vedId,
+        vedacaoNome: vedOpt?.nome || v.vedacaoNome || v.nome || vedId,
+        nome: vedOpt?.nome || v.nome || vedId,
+        usoId: usoId,
+        usoNome: usoOpt?.nome || v.usoNome || usoId,
+        quantidade: v.quantidade ?? 1,
+      };
+    });
+
+  // Normalizar serviços para garantir que todos os campos estejam corretos para o PDF
+  const normalizarServicos = (servicos: any[]) => 
+    servicos.map(item => ({
+      ...item,
+      servico: item.servico || '',
+      sim: item.sim || false,
+      nao: item.nao || false,
+      dimensoes: item.dimensoes || item.dimensao || '',
+      observacao: item.observacao || '',
+    }));
+
   const yellow = "#f0c22b";
   const black = "#000";
 
   const markDirty = () => setIsDirty(true);
+  
   // Inicializar arrays de serviços com estrutura padrão (códigos únicos)
   useEffect(() => {
     if (hasteServicosData.length === 0) {
@@ -120,11 +199,12 @@ export default function RelatorioCilindro() {
   useEffect(() => {
     const load = async () => {
       try {
-        const [empRes, vedRes, usoRes, matRes] = await Promise.all([
+        const [empRes, vedRes, usoRes, matRes, osRes] = await Promise.all([
           fetch('/api/empresas'),
           fetch('/api/vedacoes-opcoes'),
           fetch('/api/uso-opcoes'),
-          fetch('/api/materiais')
+          fetch('/api/materiais'),
+          fetch(`${getApiUrl()}/api/os-autocomplete?busca=`)
         ]);
         if (empRes.ok) {
           const e = await empRes.json();
@@ -144,6 +224,13 @@ export default function RelatorioCilindro() {
           setMateriaisOpcoes(m || []);
         } else {
           console.warn('⚠️ Erro ao carregar materiais, status:', matRes.status);
+        }
+        if (osRes.ok) {
+          const osData = await osRes.json();
+          console.log('✅ OS carregadas - Total:', osData.length, 'Dados:', JSON.stringify(osData, null, 2));
+          setOsLista(osData || []);
+        } else {
+          console.warn('⚠️ Erro ao carregar OS, status:', osRes.status);
         }
       } catch (e) {
         console.error('Erro carregando listas:', e);
@@ -191,6 +278,7 @@ export default function RelatorioCilindro() {
       if (res.ok) {
         const data = await res.json();
         setTecnico(data.tecnico || "");
+        setTempTecnico(data.tecnico || "");
         // data_criacao comes from DB, likely as string or Date object
         const dataStr = data.data_relatorio
           ? new Date(data.data_relatorio).toISOString().split('T')[0]
@@ -198,30 +286,52 @@ export default function RelatorioCilindro() {
             ? new Date(data.data_criacao).toISOString().split('T')[0]
             : new Date().toISOString().slice(0, 10);
         setData(dataStr);
+        setTempData(dataStr);
         setEmpresa(data.empresa_nome || "");
         setNfConserto(data.nf_conserto || "");
+        setTempNfConserto(data.nf_conserto || "");
         setEquipamento(data.equipamento || "");
+        setTempEquipamento(data.equipamento || "");
         setMaquina(data.maquina || "");
+        setTempMaquina(data.maquina || "");
         setProblema(data.observacoes_gerais || "");
+        setTempProblema(data.observacoes_gerais || "");
         setObservacoesVedacoes(data.observacoes_vedacoes || "");
+        setTempObservacoesVedacoes(data.observacoes_vedacoes || "");
         setOsNumero(data.os_numero || "");
+        setTempOsNumero(data.os_numero || "");
         setOsNome(data.os_nome || data.codigo_os || "");
+        setTempOsNome(data.os_nome || data.codigo_os || "");
         setOsIdState(data.os_id || null);
         setOsAntiga(data.os_antiga || "");
+        setTempOsAntiga(data.os_antiga || "");
         setLiberadoParaDesenho(data.liberado_para_desenho ? true : false);
         setOHaste(data.o_haste || "");
+        setTempOHaste(data.o_haste || "");
         setOCamisa(data.o_camisa || "");
+        setTempOCamisa(data.o_camisa || "");
         setOCurso(data.o_curso || "");
+        setTempOCurso(data.o_curso || "");
         setObservacoesHaste(data.observacoes_haste || "");
+        setTempObservacoesHaste(data.observacoes_haste || "");
         setObservacoesCamisa(data.observacoes_camisa || "");
+        setTempObservacoesCamisa(data.observacoes_camisa || "");
         setObservacoesCabeçoteDianteiro(data.observacoes_cabeçote_dianteiro || "");
+        setTempObservacoesCabecoteDianteiro(data.observacoes_cabeçote_dianteiro || "");
         setObservacoesCabeçoteTraseiro(data.observacoes_cabeçote_traseiro || "");
+        setTempObservacoesCabecoteTraseiro(data.observacoes_cabeçote_traseiro || "");
         setObservacoesEmbolo(data.observacoes_embolo || "");
+        setTempObservacoesEmbolo(data.observacoes_embolo || "");
         setObservacoesBuchaGuia(data.observacoes_bucha_guia || "");
+        setTempObservacoesBuchaGuia(data.observacoes_bucha_guia || "");
         setObservacoesAmortecimento(data.observacoes_amortecimento || "");
+        setTempObservacoesAmortecimento(data.observacoes_amortecimento || "");
         setObservacoesTirante(data.observacoes_tirante || "");
+        setTempObservacoesTirante(data.observacoes_tirante || "");
         setObservacoesMunhao(data.observacoes_munhao || "");
+        setTempObservacoesMunhao(data.observacoes_munhao || "");
         setObservacoesMancal(data.observacoes_mancal || "");
+        setTempObservacoesMancal(data.observacoes_mancal || "");
 
         // Usar mergeSecaoData para garantir que TODOS os itens estejam presentes com códigos únicos
         // Vedações continuam usando estrutura antiga
@@ -532,6 +642,35 @@ export default function RelatorioCilindro() {
     setMateriaisPraCompra(materiaisPraCompra.filter(m => m.id !== idMaterial));
   };
 
+  // Handler para filtrar e mostrar OS - mesmo padrão de RelatorioIMG
+  const handleOsChange = (valor: string) => {
+    setOsNumero(valor);
+    const filtradas = valor.length > 0
+      ? osLista.filter((os) => 
+          os.numero?.toLowerCase().includes(valor.toLowerCase()) ||
+          os.os_codigo?.toLowerCase().includes(valor.toLowerCase()) ||
+          os.os_nome?.toLowerCase().includes(valor.toLowerCase()) ||
+          os.cliente?.toLowerCase().includes(valor.toLowerCase())
+        )
+      : osLista;
+    setOsFiltradas(filtradas);
+    setShowOsDropdown(true);
+  };
+
+  // Handler para selecionar OS e preencher empresa automaticamente
+  const handleSelectOs = async (os: any) => {
+    // Preencher OS
+    setOsNumero(os.numero || os.os_codigo);
+    setShowOsDropdown(false);
+    setOsFiltradas([]);
+    
+    // Preencher empresa automaticamente com o cliente do orçamento
+    if (os.cliente) {
+      console.log('📌 Carregando empresa do orçamento:', os.cliente);
+      setEmpresa(os.cliente);
+    }
+  };
+
   const salvarRelatorio = async () => {
     if (!osIdState) {
       alert('⚠️ Nenhuma OS selecionada para salvar relatório');
@@ -686,7 +825,8 @@ export default function RelatorioCilindro() {
     setSending(true);
     try {
       const empresaId = empresas.find(e => e.nome === empresa)?.id;
-      
+      const materiaisNormalizados = normalizeMateriais(materiaisPraCompra);
+
             // Preparar TODOS os itens com códigos únicos para envio
             const itensServicos = prepareItensForSave(
               hasteServicosData,
@@ -716,7 +856,7 @@ export default function RelatorioCilindro() {
         oCamisa,
         oCurso,
         relatorioId: relatorioId || undefined,
-        vedacoes: vedacionesData,
+        vedacoes: mapVedacoesParaExportar(),
         itensServicos: itensServicos,
         observacoesGerais: problema,
         observacoesVedacoes,
@@ -730,7 +870,7 @@ export default function RelatorioCilindro() {
         observacoesTirante,
         observacoesMunhao,
         observacoesMancal,
-        materiaisPraCompra: materiaisPraCompra,
+        materiaisPraCompra: materiaisNormalizados,
       };
 
       const method = relatorioId ? 'PUT' : 'POST';
@@ -780,6 +920,7 @@ export default function RelatorioCilindro() {
     setSending(true);
     try {
       const empresaId = empresas.find(e => e.nome === empresa)?.id;
+      const materiaisNormalizados = normalizeMateriais(materiaisPraCompra);
       const dados = {
         osNumero,
         osNome,
@@ -787,17 +928,25 @@ export default function RelatorioCilindro() {
         empresaId,
         tecnico,
         data,
-        vedacoes: vedacionesData,
-        hasteServicos: hasteServicosData,
-        camisaServicos: camisaServicosData,
-        cabeçoteDianteiroServicos: cabeçoteDianteiroServicosData,
-        cabeçoteTraseirosServicos: cabeçoteTraseirosServicosData,
-        emboloServicos: emboloServicosData,
-        buchaGuiaServicos: buchaGuiaServicosData,
-        amortecimentoServicos: amortecimentoServicosData,
-        tiranteServicos: tiranteServicosData,
-        munhaoServicos: munhaoServicosData,
-        mancalServicos: mancalServicosData,
+        nfConserto,
+        equipamento,
+        maquina,
+        osAntiga,
+        oHaste,
+        oCamisa,
+        oCurso,
+        problema,
+        vedacoes: mapVedacoesParaExportar(),
+        hasteServicos: normalizarServicos(hasteServicosData),
+        camisaServicos: normalizarServicos(camisaServicosData),
+        cabeçoteDianteiroServicos: normalizarServicos(cabeçoteDianteiroServicosData),
+        cabeçoteTraseirosServicos: normalizarServicos(cabeçoteTraseirosServicosData),
+        emboloServicos: normalizarServicos(emboloServicosData),
+        buchaGuiaServicos: normalizarServicos(buchaGuiaServicosData),
+        amortecimentoServicos: normalizarServicos(amortecimentoServicosData),
+        tiranteServicos: normalizarServicos(tiranteServicosData),
+        munhaoServicos: normalizarServicos(munhaoServicosData),
+        mancalServicos: normalizarServicos(mancalServicosData),
         observacoesGerais: problema,
         observacoesVedacoes,
         observacoesHaste,
@@ -810,40 +959,21 @@ export default function RelatorioCilindro() {
         observacoesTirante,
         observacoesMunhao,
         observacoesMancal,
-        materiaisPraCompra,
+        materiaisPraCompra: materiaisNormalizados,
       };
 
-      // Chamar rota de download que retorna o PDF diretamente para o navegador
-      console.log('📥 Gerando PDF para download...');
-      const exportRes = await fetch(`${getApiUrl()}/api/relatorios/exportar-download`, {
+      // Chamar rota que salva o PDF na pasta do sistema (sem baixar no navegador)
+      console.log('📥 Gerando PDF (salvar em SISTEMA)...');
+      const exportRes = await fetch(`/api/relatorios/exportar-background`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dados }),
       });
 
       if (exportRes.ok) {
-        // Receber o PDF como blob
-        const blob = await exportRes.blob();
-        
-        // Criar URL temporária para o blob
-        const url = window.URL.createObjectURL(blob);
-        
-        // Criar elemento <a> temporário para download
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Relatorio_OS-${osNumero}_${new Date().toISOString().slice(0, 10)}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        
-        // Limpar
-        window.URL.revokeObjectURL(url);
-        document.body.removeChild(a);
-        
-        console.log('✅ PDF baixado com sucesso!');
-        alert(`✅ PDF exportado e baixado com sucesso!`);
-        
-        // Redirecionar para home
-        window.location.href = '/';
+        const json = await exportRes.json();
+        console.log('✅ PDF salvo em SISTEMA');
+        alert(json?.message || '✅ PDF exportado e salvo na pasta do sistema');
       } else {
         // Tentar ler a mensagem de erro
         let errorMessage = 'Erro desconhecido';
@@ -889,6 +1019,7 @@ export default function RelatorioCilindro() {
     setSending(true);
     try {
       const empresaId = empresas.find(e => e.nome === empresa)?.id;
+      const materiaisNormalizados = normalizeMateriais(materiaisPraCompra);
       const dados = {
         osNumero,
         osNome,
@@ -896,17 +1027,25 @@ export default function RelatorioCilindro() {
         empresaId,
         tecnico,
         data,
-        vedacoes: vedacionesData,
-        hasteServicos: hasteServicosData,
-        camisaServicos: camisaServicosData,
-        cabeçoteDianteiroServicos: cabeçoteDianteiroServicosData,
-        cabeçoteTraseirosServicos: cabeçoteTraseirosServicosData,
-        emboloServicos: emboloServicosData,
-        buchaGuiaServicos: buchaGuiaServicosData,
-        amortecimentoServicos: amortecimentoServicosData,
-        tiranteServicos: tiranteServicosData,
-        munhaoServicos: munhaoServicosData,
-        mancalServicos: mancalServicosData,
+        nfConserto,
+        equipamento,
+        maquina,
+        osAntiga,
+        oHaste,
+        oCamisa,
+        oCurso,
+        problema,
+        vedacoes: mapVedacoesParaExportar(),
+        hasteServicos: normalizarServicos(hasteServicosData),
+        camisaServicos: normalizarServicos(camisaServicosData),
+        cabeçoteDianteiroServicos: normalizarServicos(cabeçoteDianteiroServicosData),
+        cabeçoteTraseirosServicos: normalizarServicos(cabeçoteTraseirosServicosData),
+        emboloServicos: normalizarServicos(emboloServicosData),
+        buchaGuiaServicos: normalizarServicos(buchaGuiaServicosData),
+        amortecimentoServicos: normalizarServicos(amortecimentoServicosData),
+        tiranteServicos: normalizarServicos(tiranteServicosData),
+        munhaoServicos: normalizarServicos(munhaoServicosData),
+        mancalServicos: normalizarServicos(mancalServicosData),
         observacoesGerais: problema,
         observacoesVedacoes,
         observacoesHaste,
@@ -919,7 +1058,7 @@ export default function RelatorioCilindro() {
         observacoesTirante,
         observacoesMunhao,
         observacoesMancal,
-        materiaisPraCompra,
+        materiaisPraCompra: materiaisNormalizados,
       };
 
       console.log('📧 Chamando backend para enviar email...');
@@ -950,7 +1089,7 @@ export default function RelatorioCilindro() {
   };
 
   return (
-    <div className="relatorios-page relatorio-cilindro" style={{ background: '#000', color: '#fff' }}>
+    <div className="relatorios-page relatorio-cilindro" style={{ background: '#000', color: '#fff', padding: '15px' }}>
       {relatorioId && (
         <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '10px 12px' }}>
           <button
@@ -990,18 +1129,22 @@ export default function RelatorioCilindro() {
           </button>
         </div>
       )}
-      <main className="a4-infinite" style={{ marginTop: '20px' }} onChangeCapture={markDirty}>
+      <main className="a4-infinite" style={{ marginTop: '20px', marginLeft: '15px', marginRight: '15px' }} onChangeCapture={markDirty}>
         <section className="a4-header os-info-card">
           <div className="os-info-title">Dados da OS / Cliente</div>
 
           <div className="os-info-grid">
             <label className="os-field">
               <span>TÉCNICO RESPONSÁVEL</span>
-              <input value={tecnico} onChange={(e) => setTecnico(e.target.value)} />
+              <input 
+                value={tempTecnico} 
+                onChange={(e) => setTempTecnico(e.target.value)}
+                onBlur={(e) => setTecnico(e.target.value)}
+              />
             </label>
             <label className="os-field">
               <span>DATA</span>
-              <input type="date" value={data} onChange={(e) => setData(e.target.value)} />
+              <input type="date" value={tempData} onChange={(e) => setTempData(e.target.value)} onBlur={(e) => setData(e.target.value)} />
             </label>
             <label className="os-field">
               <span>EMPRESA</span>
@@ -1018,58 +1161,158 @@ export default function RelatorioCilindro() {
             </label>
             <label className="os-field">
               <span>NF CONSERTO Nº</span>
-              <input value={nfConserto} onChange={(e) => setNfConserto(e.target.value)} />
+              <input 
+                value={tempNfConserto} 
+                onChange={(e) => setTempNfConserto(e.target.value)}
+                onBlur={(e) => setNfConserto(e.target.value)}
+              />
             </label>
             <label className="os-field">
               <span>EQUIPAMENTO</span>
-              <input value={equipamento} onChange={(e) => setEquipamento(e.target.value)} />
+              <input 
+                value={tempEquipamento} 
+                onChange={(e) => setTempEquipamento(e.target.value)}
+                onBlur={(e) => setEquipamento(e.target.value)}
+              />
             </label>
             <label className="os-field">
               <span>MÁQUINA</span>
-              <input value={maquina} onChange={(e) => setMaquina(e.target.value)} />
+              <input 
+                value={tempMaquina} 
+                onChange={(e) => setTempMaquina(e.target.value)}
+                onBlur={(e) => setMaquina(e.target.value)}
+              />
             </label>
             <label className="os-field">
               <span>CÓDIGO DA O.S. <span style={{color: yellow}}>*</span></span>
-              <input 
-                value={osNumero} 
-                onChange={(e) => {
-                  // Aceitar apenas números
-                  const valor = e.target.value.replace(/[^\d]/g, '');
-                  setOsNumero(valor);
-                }}
-                placeholder="Apenas números (ex: 9595)"
-                style={{ borderColor: osNumero.trim() ? yellow : '#ccc' }}
-              />
+              <div style={{ position: 'relative' }}>
+                <input 
+                  value={osNumero} 
+                  onChange={(e) => handleOsChange(e.target.value)}
+                  onFocus={() => {
+                    console.log('🔍 onFocus - osLista.length:', osLista.length, 'osLista:', osLista);
+                    // Sempre mostrar a lista completa ao clicar
+                    setOsFiltradas(osLista);
+                    setShowOsDropdown(true);
+                  }}
+                  onBlur={() => setTimeout(() => setShowOsDropdown(false), 200)}
+                  placeholder="Clique para ver as OS disponíveis"
+                  style={{
+                    background:'#111',
+                    border: showOsDropdown && osFiltradas.length > 0 ? `2px solid ${yellow}` : `1px solid ${yellow}`,
+                    color:'#fff',
+                    borderRadius:6,
+                    padding:'8px 10px',
+                    width: '100%'
+                  }}
+                />
+
+                {showOsDropdown && osFiltradas.length > 0 && (
+                  <div style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 6px)',
+                    left: 0,
+                    right: 0,
+                    background: '#1f2937',
+                    border: `2px solid ${yellow}`,
+                    borderRadius: 8,
+                    maxHeight: 220,
+                    overflowY: 'auto',
+                    zIndex: 100,
+                    boxShadow: '0 8px 16px rgba(0,0,0,0.3)'
+                  }}>
+                    {osFiltradas.map((os, index) => (
+                      <div
+                        key={os.id}
+                        onClick={() => handleSelectOs(os)}
+                        style={{
+                          padding: '10px 12px',
+                          cursor: 'pointer',
+                          borderBottom: index !== osFiltradas.length - 1 ? '1px solid #374151' : 'none',
+                          color: '#fff',
+                          fontSize: '13px',
+                          fontWeight: 600,
+                          transition: 'all 0.15s'
+                        }}
+                        onMouseEnter={(e) => {
+                          (e.currentTarget as HTMLElement).style.background = yellow;
+                          (e.currentTarget as HTMLElement).style.color = '#000';
+                        }}
+                        onMouseLeave={(e) => {
+                          (e.currentTarget as HTMLElement).style.background = 'transparent';
+                          (e.currentTarget as HTMLElement).style.color = '#fff';
+                        }}
+                      >
+                        ✓ {os.numero || os.os_codigo} - {os.os_nome}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {showOsDropdown && osFiltradas.length === 0 && osNumero.length > 0 && (
+                  <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '6px' }}>
+                    Nenhuma OS encontrada.
+                  </div>
+                )}
+                
+                {showOsDropdown && osLista.length === 0 && (
+                  <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '6px' }}>
+                    ⚠️ Nenhuma OS disponível no banco de dados.
+                  </div>
+                )}
+              </div>
             </label>
             <label className="os-field">
               <span>NOME DA O.S. <span style={{color: yellow}}>*</span></span>
               <input 
-                value={osNome} 
-                onChange={(e) => setOsNome(e.target.value)}
+                value={tempOsNome} 
+                onChange={(e) => setTempOsNome(e.target.value)}
+                onBlur={(e) => setOsNome(e.target.value)}
                 placeholder="Descrição da OS"
                 style={{ borderColor: osNome.trim() ? yellow : '#ccc' }}
               />
             </label>
             <label className="os-field">
               <span>O.S. ANTIGA Nº</span>
-              <input value={osAntiga} onChange={(e) => setOsAntiga(e.target.value)} />
+              <input 
+                value={tempOsAntiga} 
+                onChange={(e) => setTempOsAntiga(e.target.value)}
+                onBlur={(e) => setOsAntiga(e.target.value)}
+              />
             </label>
             <label className="os-field os-field-full">
               <span>PROBLEMA RELATADO</span>
-              <textarea value={problema} onChange={(e) => setProblema(e.target.value)} rows={4} />
+              <textarea 
+                value={tempProblema} 
+                onChange={(e) => setTempProblema(e.target.value)}
+                onBlur={(e) => setProblema(e.target.value)}
+                rows={4} 
+              />
             </label>
             <div className="os-triple">
               <label className="os-field">
                 <span>ØHASTE</span>
-                <input value={oHaste} onChange={(e) => setOHaste(e.target.value)} />
+                <input 
+                  value={tempOHaste} 
+                  onChange={(e) => setTempOHaste(e.target.value)}
+                  onBlur={(e) => setOHaste(e.target.value)}
+                />
               </label>
               <label className="os-field">
                 <span>ØCAMISA</span>
-                <input value={oCamisa} onChange={(e) => setOCamisa(e.target.value)} />
+                <input 
+                  value={tempOCamisa} 
+                  onChange={(e) => setTempOCamisa(e.target.value)}
+                  onBlur={(e) => setOCamisa(e.target.value)}
+                />
               </label>
               <label className="os-field">
                 <span>ØCURSO</span>
-                <input value={oCurso} onChange={(e) => setOCurso(e.target.value)} />
+                <input 
+                  value={tempOCurso} 
+                  onChange={(e) => setTempOCurso(e.target.value)}
+                  onBlur={(e) => setOCurso(e.target.value)}
+                />
               </label>
             </div>
           </div>
@@ -1092,8 +1335,9 @@ export default function RelatorioCilindro() {
           <div style={{ marginTop: 12 }}>
             <div style={{ color: yellow, fontWeight: 900, marginBottom: 6 }}>Observações das vedações</div>
             <textarea
-              value={observacoesVedacoes}
-              onChange={(e) => setObservacoesVedacoes(e.target.value)}
+              value={tempObservacoesVedacoes}
+              onChange={(e) => setTempObservacoesVedacoes(e.target.value)}
+              onBlur={(e) => setObservacoesVedacoes(e.target.value)}
               placeholder="Observações gerais sobre as vedações..."
               rows={3}
               style={{ 
@@ -1145,8 +1389,9 @@ export default function RelatorioCilindro() {
           <div style={{ marginTop: 12 }}>
             <div style={{ color: yellow, fontWeight: 900, marginBottom: 6 }}>Observações da haste</div>
             <textarea
-              value={observacoesHaste}
-              onChange={(e) => setObservacoesHaste(e.target.value)}
+              value={tempObservacoesHaste}
+              onChange={(e) => setTempObservacoesHaste(e.target.value)}
+              onBlur={(e) => setObservacoesHaste(e.target.value)}
               placeholder="Observações gerais sobre a haste..."
               rows={3}
               style={{
@@ -1174,8 +1419,9 @@ export default function RelatorioCilindro() {
           <div style={{ marginTop: 12 }}>
             <div style={{ color: yellow, fontWeight: 900, marginBottom: 6 }}>Observações da camisa</div>
             <textarea
-              value={observacoesCamisa}
-              onChange={(e) => setObservacoesCamisa(e.target.value)}
+              value={tempObservacoesCamisa}
+              onChange={(e) => setTempObservacoesCamisa(e.target.value)}
+              onBlur={(e) => setObservacoesCamisa(e.target.value)}
               placeholder="Observações gerais sobre a camisa..."
               rows={3}
               style={{
@@ -1203,8 +1449,9 @@ export default function RelatorioCilindro() {
           <div style={{ marginTop: 12 }}>
             <div style={{ color: yellow, fontWeight: 900, marginBottom: 6 }}>Observações do cabeçote dianteiro</div>
             <textarea
-              value={observacoesCabeçoteDianteiro}
-              onChange={(e) => setObservacoesCabeçoteDianteiro(e.target.value)}
+              value={tempObservacoesCabecoteDianteiro}
+              onChange={(e) => setTempObservacoesCabecoteDianteiro(e.target.value)}
+              onBlur={(e) => setObservacoesCabeçoteDianteiro(e.target.value)}
               placeholder="Observações gerais sobre o cabeçote dianteiro..."
               rows={3}
               style={{
@@ -1232,8 +1479,9 @@ export default function RelatorioCilindro() {
           <div style={{ marginTop: 12 }}>
             <div style={{ color: yellow, fontWeight: 900, marginBottom: 6 }}>Observações do cabeçote traseiro</div>
             <textarea
-              value={observacoesCabeçoteTraseiro}
-              onChange={(e) => setObservacoesCabeçoteTraseiro(e.target.value)}
+              value={tempObservacoesCabecoteTraseiro}
+              onChange={(e) => setTempObservacoesCabecoteTraseiro(e.target.value)}
+              onBlur={(e) => setObservacoesCabeçoteTraseiro(e.target.value)}
               placeholder="Observações gerais sobre o cabeçote traseiro..."
               rows={3}
               style={{
@@ -1261,8 +1509,9 @@ export default function RelatorioCilindro() {
             <div style={{ marginTop: 12 }}>
               <div style={{ color: yellow, fontWeight: 900, marginBottom: 6 }}>Observações do embolo</div>
               <textarea
-                value={observacoesEmbolo}
-                onChange={(e) => setObservacoesEmbolo(e.target.value)}
+                value={tempObservacoesEmbolo}
+                onChange={(e) => setTempObservacoesEmbolo(e.target.value)}
+                onBlur={(e) => setObservacoesEmbolo(e.target.value)}
                 placeholder="Observações gerais sobre o embolo..."
                 rows={3}
                 style={{
@@ -1290,8 +1539,9 @@ export default function RelatorioCilindro() {
             <div style={{ marginTop: 12 }}>
               <div style={{ color: yellow, fontWeight: 900, marginBottom: 6 }}>Observações da bucha guia</div>
               <textarea
-                value={observacoesBuchaGuia}
-                onChange={(e) => setObservacoesBuchaGuia(e.target.value)}
+                value={tempObservacoesBuchaGuia}
+                onChange={(e) => setTempObservacoesBuchaGuia(e.target.value)}
+                onBlur={(e) => setObservacoesBuchaGuia(e.target.value)}
                 placeholder="Observações gerais sobre a bucha guia..."
                 rows={3}
                 style={{
@@ -1319,8 +1569,9 @@ export default function RelatorioCilindro() {
             <div style={{ marginTop: 12 }}>
               <div style={{ color: yellow, fontWeight: 900, marginBottom: 6 }}>Observações do amortecimento</div>
               <textarea
-                value={observacoesAmortecimento}
-                onChange={(e) => setObservacoesAmortecimento(e.target.value)}
+                value={tempObservacoesAmortecimento}
+                onChange={(e) => setTempObservacoesAmortecimento(e.target.value)}
+                onBlur={(e) => setObservacoesAmortecimento(e.target.value)}
                 placeholder="Observações gerais sobre o amortecimento..."
                 rows={3}
                 style={{
@@ -1348,8 +1599,9 @@ export default function RelatorioCilindro() {
             <div style={{ marginTop: 12 }}>
               <div style={{ color: yellow, fontWeight: 900, marginBottom: 6 }}>Observações do tirante</div>
               <textarea
-                value={observacoesTirante}
-                onChange={(e) => setObservacoesTirante(e.target.value)}
+                value={tempObservacoesTirante}
+                onChange={(e) => setTempObservacoesTirante(e.target.value)}
+                onBlur={(e) => setObservacoesTirante(e.target.value)}
                 placeholder="Observações gerais sobre o tirante..."
                 rows={3}
                 style={{
@@ -1377,8 +1629,9 @@ export default function RelatorioCilindro() {
             <div style={{ marginTop: 12 }}>
               <div style={{ color: yellow, fontWeight: 900, marginBottom: 6 }}>Observações do munhão</div>
               <textarea
-                value={observacoesMunhao}
-                onChange={(e) => setObservacoesMunhao(e.target.value)}
+                value={tempObservacoesMunhao}
+                onChange={(e) => setTempObservacoesMunhao(e.target.value)}
+                onBlur={(e) => setObservacoesMunhao(e.target.value)}
                 placeholder="Observações gerais sobre o munhão..."
                 rows={3}
                 style={{
@@ -1406,8 +1659,9 @@ export default function RelatorioCilindro() {
             <div style={{ marginTop: 12 }}>
               <div style={{ color: yellow, fontWeight: 900, marginBottom: 6 }}>Observações do mancal</div>
               <textarea
-                value={observacoesMancal}
-                onChange={(e) => setObservacoesMancal(e.target.value)}
+                value={tempObservacoesMancal}
+                onChange={(e) => setTempObservacoesMancal(e.target.value)}
+                onBlur={(e) => setObservacoesMancal(e.target.value)}
                 placeholder="Observações gerais sobre o mancal..."
                 rows={3}
                 style={{
@@ -1589,15 +1843,15 @@ export default function RelatorioCilindro() {
           )}
         </section>
 
-        <footer className="a4-footer">
-          <div className="footer-actions">
+        <footer className="a4-footer" style={{ marginLeft: '15px', marginRight: '15px', marginBottom: '15px' }}>
+          <div className="footer-actions" style={{ display: 'flex', justifyContent: 'space-between', gap: '16px', width: '100%', paddingTop: '15px' }}>
             <button className="btn-action" style={{ background: black, color: yellow, border: `2px solid ${yellow}` }} type="button" onClick={handleSalvar} disabled={sending}>
               {sending ? 'Salvando...' : 'Salvar'}
             </button>
             <button className="btn-action" style={{ background: yellow, color: black, border: `2px solid ${black}` }} type="button" onClick={handleExportarPDF} disabled={sending}>
-              {sending ? 'Exportando...' : '� Exportar PDF Local'}
+              {sending ? 'Exportando...' : '📄 Exportar PDF Local'}
             </button>
-            <button className="btn-action" style={{ background: '#28a745', color: '#fff', border: '2px solid #28a745' }} type="button" onClick={handleFinalizarEmail} disabled={sending}>
+            <button className="btn-action" style={{ background: '#28a745', color: '#fff', border: '2px solid #28a745', opacity: 0.5, cursor: 'not-allowed' }} type="button" onClick={handleFinalizarEmail} disabled={true}>
               {sending ? 'Enviando...' : '📧 Finalizar (Enviar Email)'}
             </button>
           </div>
@@ -1624,6 +1878,8 @@ function EmboloServicosTable({ dados, yellow, onDataChange }: any) {
   }));
 
   const [linhas, setLinhas] = useState<any[]>(dados && dados.length ? normalize(dados) : template);
+  const [tempDimensoes, setTempDimensoes] = useState<{ [key: number]: string }>({});
+  const [tempObservacao, setTempObservacao] = useState<{ [key: number]: string }>({});
 
   useEffect(() => {
     setLinhas(dados && dados.length ? normalize(dados) : template);
@@ -1653,8 +1909,26 @@ function EmboloServicosTable({ dados, yellow, onDataChange }: any) {
           <label style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
             <input type="radio" name={`embolo_sim_${idx}`} checked={linha.nao} onChange={() => update(idx, { sim: false, nao: true })} style={{ width: 18, height: 18, accentColor: yellow, cursor: 'pointer', boxShadow: `0 0 0 2px ${yellow}` }} />
           </label>
-          <input type="text" value={linha.dimensoes} onChange={(e) => update(idx, { dimensoes: e.target.value })} style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} placeholder="Dimensões" />
-          <input type="text" value={linha.observacao} onChange={(e) => update(idx, { observacao: e.target.value })} style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} placeholder="Observação" />
+          <input type="text" 
+            value={tempDimensoes[idx] !== undefined ? tempDimensoes[idx] : linha.dimensoes} 
+            onChange={(e) => setTempDimensoes(prev => ({ ...prev, [idx]: e.target.value }))}
+            onBlur={(e) => {
+              update(idx, { dimensoes: e.target.value });
+              setTempDimensoes(prev => { const newTemp = { ...prev }; delete newTemp[idx]; return newTemp; });
+            }}
+            style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} 
+            placeholder="Dimensões" 
+          />
+          <input type="text" 
+            value={tempObservacao[idx] !== undefined ? tempObservacao[idx] : linha.observacao} 
+            onChange={(e) => setTempObservacao(prev => ({ ...prev, [idx]: e.target.value }))}
+            onBlur={(e) => {
+              update(idx, { observacao: e.target.value });
+              setTempObservacao(prev => { const newTemp = { ...prev }; delete newTemp[idx]; return newTemp; });
+            }}
+            style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} 
+            placeholder="Observação" 
+          />
         </div>
       ))}
     </div>
@@ -1678,6 +1952,8 @@ function BuchaGuiaServicosTable({ dados, yellow, onDataChange }: any) {
   }));
 
   const [linhas, setLinhas] = useState<any[]>(dados && dados.length ? normalize(dados) : template);
+  const [tempDimensoes, setTempDimensoes] = useState<{ [key: number]: string }>({});
+  const [tempObservacao, setTempObservacao] = useState<{ [key: number]: string }>({});
 
   useEffect(() => {
     setLinhas(dados && dados.length ? normalize(dados) : template);
@@ -1707,8 +1983,26 @@ function BuchaGuiaServicosTable({ dados, yellow, onDataChange }: any) {
           <label style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
             <input type="radio" name={`bucha_sim_${idx}`} checked={linha.nao} onChange={() => update(idx, { sim: false, nao: true })} style={{ width: 18, height: 18, accentColor: yellow, cursor: 'pointer', boxShadow: `0 0 0 2px ${yellow}` }} />
           </label>
-          <input type="text" value={linha.dimensoes} onChange={(e) => update(idx, { dimensoes: e.target.value })} style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} placeholder="Dimensões" />
-          <input type="text" value={linha.observacao} onChange={(e) => update(idx, { observacao: e.target.value })} style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} placeholder="Observação" />
+          <input type="text" 
+            value={tempDimensoes[idx] !== undefined ? tempDimensoes[idx] : linha.dimensoes} 
+            onChange={(e) => setTempDimensoes(prev => ({ ...prev, [idx]: e.target.value }))}
+            onBlur={(e) => {
+              update(idx, { dimensoes: e.target.value });
+              setTempDimensoes(prev => { const newTemp = { ...prev }; delete newTemp[idx]; return newTemp; });
+            }}
+            style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} 
+            placeholder="Dimensões" 
+          />
+          <input type="text" 
+            value={tempObservacao[idx] !== undefined ? tempObservacao[idx] : linha.observacao} 
+            onChange={(e) => setTempObservacao(prev => ({ ...prev, [idx]: e.target.value }))}
+            onBlur={(e) => {
+              update(idx, { observacao: e.target.value });
+              setTempObservacao(prev => { const newTemp = { ...prev }; delete newTemp[idx]; return newTemp; });
+            }}
+            style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} 
+            placeholder="Observação" 
+          />
         </div>
       ))}
     </div>
@@ -1731,6 +2025,8 @@ function AmortecimentoServicosTable({ dados, yellow, onDataChange }: any) {
   }));
 
   const [linhas, setLinhas] = useState<any[]>(dados && dados.length ? normalize(dados) : template);
+  const [tempDimensoes, setTempDimensoes] = useState<{ [key: number]: string }>({});
+  const [tempObservacao, setTempObservacao] = useState<{ [key: number]: string }>({});
 
   useEffect(() => {
     setLinhas(dados && dados.length ? normalize(dados) : template);
@@ -1760,8 +2056,26 @@ function AmortecimentoServicosTable({ dados, yellow, onDataChange }: any) {
           <label style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
             <input type="radio" name={`amort_sim_${idx}`} checked={linha.nao} onChange={() => update(idx, { sim: false, nao: true })} style={{ width: 18, height: 18, accentColor: yellow, cursor: 'pointer', boxShadow: `0 0 0 2px ${yellow}` }} />
           </label>
-          <input type="text" value={linha.dimensoes} onChange={(e) => update(idx, { dimensoes: e.target.value })} style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} placeholder="Dimensões" />
-          <input type="text" value={linha.observacao} onChange={(e) => update(idx, { observacao: e.target.value })} style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} placeholder="Observação" />
+          <input type="text" 
+            value={tempDimensoes[idx] !== undefined ? tempDimensoes[idx] : linha.dimensoes} 
+            onChange={(e) => setTempDimensoes(prev => ({ ...prev, [idx]: e.target.value }))}
+            onBlur={(e) => {
+              update(idx, { dimensoes: e.target.value });
+              setTempDimensoes(prev => { const newTemp = { ...prev }; delete newTemp[idx]; return newTemp; });
+            }}
+            style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} 
+            placeholder="Dimensões" 
+          />
+          <input type="text" 
+            value={tempObservacao[idx] !== undefined ? tempObservacao[idx] : linha.observacao} 
+            onChange={(e) => setTempObservacao(prev => ({ ...prev, [idx]: e.target.value }))}
+            onBlur={(e) => {
+              update(idx, { observacao: e.target.value });
+              setTempObservacao(prev => { const newTemp = { ...prev }; delete newTemp[idx]; return newTemp; });
+            }}
+            style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} 
+            placeholder="Observação" 
+          />
         </div>
       ))}
     </div>
@@ -1784,6 +2098,8 @@ function TiranteServicosTable({ dados, yellow, onDataChange }: any) {
   }));
 
   const [linhas, setLinhas] = useState<any[]>(dados && dados.length ? normalize(dados) : template);
+  const [tempDimensoes, setTempDimensoes] = useState<{ [key: number]: string }>({});
+  const [tempObservacao, setTempObservacao] = useState<{ [key: number]: string }>({});
 
   useEffect(() => {
     setLinhas(dados && dados.length ? normalize(dados) : template);
@@ -1813,8 +2129,26 @@ function TiranteServicosTable({ dados, yellow, onDataChange }: any) {
           <label style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
             <input type="radio" name={`tirante_sim_${idx}`} checked={linha.nao} onChange={() => update(idx, { sim: false, nao: true })} style={{ width: 18, height: 18, accentColor: yellow, cursor: 'pointer', boxShadow: `0 0 0 2px ${yellow}` }} />
           </label>
-          <input type="text" value={linha.dimensoes} onChange={(e) => update(idx, { dimensoes: e.target.value })} style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} placeholder="Dimensões" />
-          <input type="text" value={linha.observacao} onChange={(e) => update(idx, { observacao: e.target.value })} style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} placeholder="Observação" />
+          <input type="text" 
+            value={tempDimensoes[idx] !== undefined ? tempDimensoes[idx] : linha.dimensoes} 
+            onChange={(e) => setTempDimensoes(prev => ({ ...prev, [idx]: e.target.value }))}
+            onBlur={(e) => {
+              update(idx, { dimensoes: e.target.value });
+              setTempDimensoes(prev => { const newTemp = { ...prev }; delete newTemp[idx]; return newTemp; });
+            }}
+            style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} 
+            placeholder="Dimensões" 
+          />
+          <input type="text" 
+            value={tempObservacao[idx] !== undefined ? tempObservacao[idx] : linha.observacao} 
+            onChange={(e) => setTempObservacao(prev => ({ ...prev, [idx]: e.target.value }))}
+            onBlur={(e) => {
+              update(idx, { observacao: e.target.value });
+              setTempObservacao(prev => { const newTemp = { ...prev }; delete newTemp[idx]; return newTemp; });
+            }}
+            style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} 
+            placeholder="Observação" 
+          />
         </div>
       ))}
     </div>
@@ -1840,6 +2174,8 @@ function MunhaoServicosTable({ dados, yellow, onDataChange }: any) {
   }));
 
   const [linhas, setLinhas] = useState<any[]>(dados && dados.length ? normalize(dados) : template);
+  const [tempDimensoes, setTempDimensoes] = useState<{ [key: number]: string }>({});
+  const [tempObservacao, setTempObservacao] = useState<{ [key: number]: string }>({});
 
   useEffect(() => {
     setLinhas(dados && dados.length ? normalize(dados) : template);
@@ -1869,8 +2205,26 @@ function MunhaoServicosTable({ dados, yellow, onDataChange }: any) {
           <label style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
             <input type="radio" name={`munhao_sim_${idx}`} checked={linha.nao} onChange={() => update(idx, { sim: false, nao: true })} style={{ width: 18, height: 18, accentColor: yellow, cursor: 'pointer', boxShadow: `0 0 0 2px ${yellow}` }} />
           </label>
-          <input type="text" value={linha.dimensoes} onChange={(e) => update(idx, { dimensoes: e.target.value })} style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} placeholder="Dimensões" />
-          <input type="text" value={linha.observacao} onChange={(e) => update(idx, { observacao: e.target.value })} style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} placeholder="Observação" />
+          <input type="text" 
+            value={tempDimensoes[idx] !== undefined ? tempDimensoes[idx] : linha.dimensoes} 
+            onChange={(e) => setTempDimensoes(prev => ({ ...prev, [idx]: e.target.value }))}
+            onBlur={(e) => {
+              update(idx, { dimensoes: e.target.value });
+              setTempDimensoes(prev => { const newTemp = { ...prev }; delete newTemp[idx]; return newTemp; });
+            }}
+            style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} 
+            placeholder="Dimensões" 
+          />
+          <input type="text" 
+            value={tempObservacao[idx] !== undefined ? tempObservacao[idx] : linha.observacao} 
+            onChange={(e) => setTempObservacao(prev => ({ ...prev, [idx]: e.target.value }))}
+            onBlur={(e) => {
+              update(idx, { observacao: e.target.value });
+              setTempObservacao(prev => { const newTemp = { ...prev }; delete newTemp[idx]; return newTemp; });
+            }}
+            style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} 
+            placeholder="Observação" 
+          />
         </div>
       ))}
     </div>
@@ -1894,6 +2248,8 @@ function MancalServicosTable({ dados, yellow, onDataChange }: any) {
   }));
 
   const [linhas, setLinhas] = useState<any[]>(dados && dados.length ? normalize(dados) : template);
+  const [tempDimensoes, setTempDimensoes] = useState<{ [key: number]: string }>({});
+  const [tempObservacao, setTempObservacao] = useState<{ [key: number]: string }>({});
 
   useEffect(() => {
     setLinhas(dados && dados.length ? normalize(dados) : template);
@@ -1923,8 +2279,26 @@ function MancalServicosTable({ dados, yellow, onDataChange }: any) {
           <label style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
             <input type="radio" name={`mancal_sim_${idx}`} checked={linha.nao} onChange={() => update(idx, { sim: false, nao: true })} style={{ width: 18, height: 18, accentColor: yellow, cursor: 'pointer', boxShadow: `0 0 0 2px ${yellow}` }} />
           </label>
-          <input type="text" value={linha.dimensoes} onChange={(e) => update(idx, { dimensoes: e.target.value })} style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} placeholder="Dimensões" />
-          <input type="text" value={linha.observacao} onChange={(e) => update(idx, { observacao: e.target.value })} style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} placeholder="Observação" />
+          <input type="text" 
+            value={tempDimensoes[idx] !== undefined ? tempDimensoes[idx] : linha.dimensoes} 
+            onChange={(e) => setTempDimensoes(prev => ({ ...prev, [idx]: e.target.value }))}
+            onBlur={(e) => {
+              update(idx, { dimensoes: e.target.value });
+              setTempDimensoes(prev => { const newTemp = { ...prev }; delete newTemp[idx]; return newTemp; });
+            }}
+            style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} 
+            placeholder="Dimensões" 
+          />
+          <input type="text" 
+            value={tempObservacao[idx] !== undefined ? tempObservacao[idx] : linha.observacao} 
+            onChange={(e) => setTempObservacao(prev => ({ ...prev, [idx]: e.target.value }))}
+            onBlur={(e) => {
+              update(idx, { observacao: e.target.value });
+              setTempObservacao(prev => { const newTemp = { ...prev }; delete newTemp[idx]; return newTemp; });
+            }}
+            style={{ padding: '8px', border: `1px solid ${yellow}`, borderRadius: 4, background: '#111', color: '#fff', width: '100%' }} 
+            placeholder="Observação" 
+          />
         </div>
       ))}
     </div>
@@ -1961,6 +2335,9 @@ function VedicTable({
     }
     return [{ vedacaoId: "", medidas: "", quantidade: 1, troca: false, inclusao: false, usoId: "" }];
   });
+
+  // Estados temporários para inputs de medidas (evita re-renders durante digitação)
+  const [tempMedidas, setTempMedidas] = useState<{ [key: number]: string }>({});
 
   // Sincronizar mudanças com pai
   useEffect(() => {
@@ -2029,8 +2406,17 @@ function VedicTable({
               </select>
               <input
                 type="text"
-                value={l.medidas}
-                onChange={(e) => update(idx, { medidas: e.target.value })}
+                value={tempMedidas[idx] !== undefined ? tempMedidas[idx] : l.medidas}
+                onChange={(e) => setTempMedidas(prev => ({ ...prev, [idx]: e.target.value }))}
+                onBlur={(e) => {
+                  update(idx, { medidas: e.target.value });
+                  // Limpar temp após salvar
+                  setTempMedidas(prev => {
+                    const newTemp = { ...prev };
+                    delete newTemp[idx];
+                    return newTemp;
+                  });
+                }}
                 placeholder="ex: 25x40x7"
                 style={{ background:'#111', border:`1px solid ${yellow}`, color:'#fff', borderRadius:6, padding:'8px 10px' }}
               />
@@ -2135,6 +2521,8 @@ function HasteServicosTable({
   }));
 
   const [linhas, setLinhas] = useState<any[]>(dados && dados.length ? normalize(dados) : template);
+  const [tempDimensao, setTempDimensao] = useState<{ [key: number]: string }>({});
+  const [tempObservacao, setTempObservacao] = useState<{ [key: number]: string }>({});
 
   useEffect(() => {
     setLinhas(dados && dados.length ? normalize(dados) : template);
@@ -2180,14 +2568,22 @@ function HasteServicosTable({
               />
             </label>
             <input
-              value={l.dimensao}
-              onChange={(e) => update(idx, { dimensao: e.target.value })}
+              value={tempDimensao[idx] !== undefined ? tempDimensao[idx] : l.dimensao}
+              onChange={(e) => setTempDimensao(prev => ({ ...prev, [idx]: e.target.value }))}
+              onBlur={(e) => {
+                update(idx, { dimensao: e.target.value });
+                setTempDimensao(prev => { const newTemp = { ...prev }; delete newTemp[idx]; return newTemp; });
+              }}
               placeholder="ex: 50mm"
               style={{ background: '#111', border: `1px solid ${yellow}`, color: '#fff', borderRadius: 6, padding: '8px 10px' }}
             />
             <input
-              value={l.observacao}
-              onChange={(e) => update(idx, { observacao: e.target.value })}
+              value={tempObservacao[idx] !== undefined ? tempObservacao[idx] : l.observacao}
+              onChange={(e) => setTempObservacao(prev => ({ ...prev, [idx]: e.target.value }))}
+              onBlur={(e) => {
+                update(idx, { observacao: e.target.value });
+                setTempObservacao(prev => { const newTemp = { ...prev }; delete newTemp[idx]; return newTemp; });
+              }}
               placeholder="Observação"
               style={{ background: '#111', border: `1px solid ${yellow}`, color: '#fff', borderRadius: 6, padding: '8px 10px' }}
             />
@@ -2225,6 +2621,8 @@ function CabeçoteTraseirosServicosTable({
   }));
 
   const [linhas, setLinhas] = useState<any[]>(dados && dados.length ? normalize(dados) : template);
+  const [tempDimensoes, setTempDimensoes] = useState<{ [key: number]: string }>({});
+  const [tempObservacao, setTempObservacao] = useState<{ [key: number]: string }>({});
 
   useEffect(() => {
     setLinhas(dados && dados.length ? normalize(dados) : template);
@@ -2267,14 +2665,22 @@ function CabeçoteTraseirosServicosTable({
             />
           </label>
           <input
-            value={l.dimensoes}
-            onChange={(e) => update(idx, { dimensoes: e.target.value })}
+            value={tempDimensoes[idx] !== undefined ? tempDimensoes[idx] : l.dimensoes}
+            onChange={(e) => setTempDimensoes(prev => ({ ...prev, [idx]: e.target.value }))}
+            onBlur={(e) => {
+              update(idx, { dimensoes: e.target.value });
+              setTempDimensoes(prev => { const newTemp = { ...prev }; delete newTemp[idx]; return newTemp; });
+            }}
             placeholder="Dimensões"
             style={{ background: '#111', border: `1px solid ${yellow}`, color: '#fff', borderRadius: 6, padding: '8px 10px' }}
           />
           <input
-            value={l.observacao}
-            onChange={(e) => update(idx, { observacao: e.target.value })}
+            value={tempObservacao[idx] !== undefined ? tempObservacao[idx] : l.observacao}
+            onChange={(e) => setTempObservacao(prev => ({ ...prev, [idx]: e.target.value }))}
+            onBlur={(e) => {
+              update(idx, { observacao: e.target.value });
+              setTempObservacao(prev => { const newTemp = { ...prev }; delete newTemp[idx]; return newTemp; });
+            }}
             placeholder="Observação"
             style={{ background: '#111', border: `1px solid ${yellow}`, color: '#fff', borderRadius: 6, padding: '8px 10px' }}
           />
@@ -2315,6 +2721,8 @@ function CamisaServicosTable({
   }));
 
   const [linhas, setLinhas] = useState<any[]>(dados && dados.length ? normalize(dados) : template);
+  const [tempDimensoes, setTempDimensoes] = useState<{ [key: number]: string }>({});
+  const [tempObservacao, setTempObservacao] = useState<{ [key: number]: string }>({});
 
   useEffect(() => {
     setLinhas(dados && dados.length ? normalize(dados) : template);
@@ -2357,14 +2765,22 @@ function CamisaServicosTable({
             />
           </label>
           <input
-            value={l.dimensoes}
-            onChange={(e) => update(idx, { dimensoes: e.target.value })}
+            value={tempDimensoes[idx] !== undefined ? tempDimensoes[idx] : l.dimensoes}
+            onChange={(e) => setTempDimensoes(prev => ({ ...prev, [idx]: e.target.value }))}
+            onBlur={(e) => {
+              update(idx, { dimensoes: e.target.value });
+              setTempDimensoes(prev => { const newTemp = { ...prev }; delete newTemp[idx]; return newTemp; });
+            }}
             placeholder="Dimensões"
             style={{ background: '#111', border: `1px solid ${yellow}`, color: '#fff', borderRadius: 6, padding: '8px 10px' }}
           />
           <input
-            value={l.observacao}
-            onChange={(e) => update(idx, { observacao: e.target.value })}
+            value={tempObservacao[idx] !== undefined ? tempObservacao[idx] : l.observacao}
+            onChange={(e) => setTempObservacao(prev => ({ ...prev, [idx]: e.target.value }))}
+            onBlur={(e) => {
+              update(idx, { observacao: e.target.value });
+              setTempObservacao(prev => { const newTemp = { ...prev }; delete newTemp[idx]; return newTemp; });
+            }}
             placeholder="Observação"
             style={{ background: '#111', border: `1px solid ${yellow}`, color: '#fff', borderRadius: 6, padding: '8px 10px' }}
           />
@@ -2402,6 +2818,8 @@ function CabeçoteDianteiroServicosTable({
   }));
 
   const [linhas, setLinhas] = useState<any[]>(dados && dados.length ? normalize(dados) : template);
+  const [tempDimensoes, setTempDimensoes] = useState<{ [key: number]: string }>({});
+  const [tempObservacao, setTempObservacao] = useState<{ [key: number]: string }>({});
 
   useEffect(() => {
     setLinhas(dados && dados.length ? normalize(dados) : template);
@@ -2444,14 +2862,22 @@ function CabeçoteDianteiroServicosTable({
             />
           </label>
           <input
-            value={l.dimensoes}
-            onChange={(e) => update(idx, { dimensoes: e.target.value })}
+            value={tempDimensoes[idx] !== undefined ? tempDimensoes[idx] : l.dimensoes}
+            onChange={(e) => setTempDimensoes(prev => ({ ...prev, [idx]: e.target.value }))}
+            onBlur={(e) => {
+              update(idx, { dimensoes: e.target.value });
+              setTempDimensoes(prev => { const newTemp = { ...prev }; delete newTemp[idx]; return newTemp; });
+            }}
             placeholder="Dimensões"
             style={{ background: '#111', border: `1px solid ${yellow}`, color: '#fff', borderRadius: 6, padding: '8px 10px' }}
           />
           <input
-            value={l.observacao}
-            onChange={(e) => update(idx, { observacao: e.target.value })}
+            value={tempObservacao[idx] !== undefined ? tempObservacao[idx] : l.observacao}
+            onChange={(e) => setTempObservacao(prev => ({ ...prev, [idx]: e.target.value }))}
+            onBlur={(e) => {
+              update(idx, { observacao: e.target.value });
+              setTempObservacao(prev => { const newTemp = { ...prev }; delete newTemp[idx]; return newTemp; });
+            }}
             placeholder="Observação"
             style={{ background: '#111', border: `1px solid ${yellow}`, color: '#fff', borderRadius: 6, padding: '8px 10px' }}
           />
